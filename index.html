@@ -184,6 +184,23 @@
   .gen-out{display:flex;gap:8px;margin-top:14px}
   .gen-out .inp{flex:1;min-width:0;font-size:16px}
   input[type=range]{width:100%;accent-color:var(--accent2);min-height:36px}
+  .modal.wide{max-width:780px}
+  .import-box{border:1px solid var(--line2);background:var(--bg2);border-radius:12px;padding:16px;margin-top:16px}
+  .import-box h3{margin:0 0 6px;font-size:15.5px}
+  .import-box p{color:var(--muted);font-size:13.5px;line-height:1.6;margin:0 0 10px}
+  .import-steps{color:var(--muted);font-size:13.5px;line-height:1.65;margin:8px 0 0;padding-left:20px}
+  .import-steps b{color:var(--text)}
+  #importPaste{min-height:150px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
+  .preview-list{border:1px solid var(--line2);border-radius:12px;overflow:auto;max-height:340px;margin-top:12px}
+  .preview-row{display:grid;grid-template-columns:1fr auto;gap:6px 14px;padding:12px 14px;border-bottom:1px solid var(--line2)}
+  .preview-row:last-child{border-bottom:none}
+  .preview-name{font-weight:700;color:var(--blue);word-break:break-word}
+  .preview-meta{color:var(--muted);font-size:13px;line-height:1.55;word-break:break-word;margin-top:2px}
+  .badge{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:3px 10px;
+    font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap}
+  .badge.ok{color:var(--ok);border-color:#2c5c40}
+  .badge.warn{color:var(--warn);border-color:#5a4a1e}
+  .badge.dup{color:#ffc4bd;border-color:#5c2b3a}
   .toast{position:fixed;left:50%;bottom:calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
     transform:translateX(-50%);background:#1d3a68;border:1px solid #2c5aa8;color:#e3efff;z-index:120;
     padding:12px 20px;border-radius:999px;font-size:14.5px;font-weight:600;box-shadow:0 14px 36px rgba(0,0,0,.5);
@@ -211,6 +228,9 @@
     .auth-card{padding:26px 20px 22px}
     .brand-sub{margin-left:0}
     .bar-row{grid-template-columns:110px 1fr 32px}
+    .preview-row{grid-template-columns:1fr}
+    .page-head h1{flex-basis:100%}
+    .page-head .btn{flex:1;white-space:nowrap}
   }
 </style>
 </head>
@@ -321,6 +341,7 @@
     <section id="view-vault">
       <div class="page-head">
         <h1>Semua Vault</h1>
+        <button class="btn" data-open-import>Import Data CCTV</button>
         <button class="btn primary" id="newItemBtn">+ Baru</button>
       </div>
       <div class="stats">
@@ -363,6 +384,11 @@
     <!-- TOOLS VIEW -->
     <section id="view-tools" class="hidden">
       <div class="page-head"><h1>Tools</h1></div>
+      <div class="card">
+        <h2>Import Data CCTV</h2>
+        <p>Import tabel NVR/DVR dari file CSV atau paste tabel Excel/Google Sheets. Satu item vault dibuat per NVR/DVR dan langsung masuk folder <b style="color:var(--text)">CCTV</b>, terenkripsi di browser ini.</p>
+        <button class="btn primary" data-open-import style="margin-top:10px">Import Data CCTV</button>
+      </div>
       <div class="card">
         <h2>Generator Password</h2>
         <p>Buat password acak yang kuat. Password dibuat di browser ini dan tidak dikirim ke mana pun.</p>
@@ -521,6 +547,58 @@
     </div>
   </div>
 
+  <!-- Import Data CCTV -->
+  <div class="modal wide hidden" id="importModal" role="dialog" aria-modal="true" aria-labelledby="importTitle">
+    <h2 id="importTitle">Import Data CCTV</h2>
+    <p class="sub">Satu item vault dibuat per NVR/DVR (bukan per kamera) dan masuk folder <b>CCTV</b>. Baris kamera di bawahnya — termasuk sel gabungan/merged yang kosong — otomatis digabung ke item NVR/DVR di atasnya.</p>
+    <div class="note warn" style="margin-top:14px">
+      <b>Keamanan:</b> file/paste hanya dibaca dan diproses di browser ini setelah kamu login, lalu hasilnya tersimpan <b>terenkripsi</b> di browser ini. Tidak ada data yang dikirim ke server. Jangan bagikan file CSV berisi password ke orang lain, dan hapus file CSV-nya setelah import bila tidak diperlukan lagi.
+    </div>
+
+    <div class="import-box">
+      <h3>Cara 1 — Upload file CSV</h3>
+      <p>Dari <b>Google Sheets</b>: File → Download → Comma Separated Values (.csv). Dari <b>Excel</b>: File → Save As → CSV UTF-8. Sertakan baris header tabelnya.</p>
+      <input class="inp" type="file" id="importCsvFile" accept=".csv,.tsv,.txt,text/csv,text/plain" aria-label="Pilih file CSV data CCTV">
+    </div>
+
+    <div class="import-box">
+      <h3>Cara 2 — Paste tabel</h3>
+      <p>Di Excel/Google Sheets, blok sel tabelnya <b>termasuk header</b> (LOKASI, Nama &amp; IP NVR/DVR, User &amp; Password, Jumlah cctv, User Access, Nama Kamera, RECORD, KETERANGAN), tekan Copy, lalu paste di sini.</p>
+      <textarea class="inp" id="importPaste" placeholder="Paste tabel di sini…&#10;LOKASI&#9;Nama &amp; IP NVR/DVR&#9;User &amp; Password&#9;Jumlah cctv&#9;User Access&#9;Nama Kamera&#9;RECORD YA&#9;RECORD DAYS&#9;KETERANGAN" aria-label="Paste tabel CCTV"></textarea>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+        <button type="button" class="btn primary" id="importParsePasteBtn">Pratinjau Data Tempelan</button>
+        <button type="button" class="btn" id="importTemplateBtn">Unduh Template CSV</button>
+      </div>
+      <ol class="import-steps">
+        <li>Template berisi header kolom + baris <b>contoh fiktif</b> — ganti dengan datamu, lalu upload/paste kembali.</li>
+        <li>Sel gabungan boleh tetap kosong di baris kamera berikutnya; nilainya diwarisi dari baris NVR/DVR di atasnya.</li>
+        <li>Item tanpa password tetap dibuat (sebagai catatan/login tanpa password), import tidak gagal.</li>
+      </ol>
+    </div>
+
+    <div class="err hidden" id="importErr" role="alert"></div>
+
+    <div id="importPreview" class="hidden">
+      <div class="import-box">
+        <h3>Pratinjau Import</h3>
+        <p id="importSummary" style="margin-bottom:0"></p>
+        <label class="f" for="importDupMode">Jika item sudah ada (nama + IP sama)</label>
+        <select class="inp" id="importDupMode">
+          <option value="skip" selected>Lewati duplikat (disarankan)</option>
+          <option value="overwrite">Timpa item yang sudah ada</option>
+          <option value="new">Buat item baru tetap</option>
+        </select>
+        <div class="preview-list" id="importPreviewList"></div>
+        <p style="margin-top:10px">Password tidak ditampilkan di pratinjau ini. Setelah import, password bisa dilihat/di-copy dari detail item seperti biasa.</p>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="btn ghost" data-close>Batal</button>
+      <button type="button" class="btn primary hidden" id="importNowBtn">Import Sekarang</button>
+    </div>
+  </div>
+
   <!-- Confirm / prompt -->
   <div class="modal hidden" id="confirmModal" role="dialog" aria-modal="true">
     <h2 id="cTitle">Konfirmasi</h2>
@@ -561,6 +639,7 @@ var state = {
   editingFolderId:null,
   detailItemId:null,
   genTarget:null,
+  importGroups:null,
   idleTimer:null,
   clipTimer:null
 };
@@ -651,7 +730,7 @@ function fallbackCopy(text){
 
 /* ---------- Auth screens ---------- */
 function showAuth(){
-  state.key=null;state.vault=null;
+  state.key=null;state.vault=null;state.importGroups=null;
   clearTimeout(state.idleTimer);
   $("appView").classList.add("hidden");
   $("authView").classList.remove("hidden");
@@ -942,11 +1021,14 @@ function openFolderMenu(anchor,id){
 /* ---------- Modals ---------- */
 function openModal(id){
   $("overlay").classList.remove("hidden");
-  ["itemModal","detailModal","folderModal","genModal","confirmModal"].forEach(function(m){
+  ["itemModal","detailModal","folderModal","genModal","confirmModal","importModal"].forEach(function(m){
     $(m).classList.toggle("hidden",m!==id);
   });
 }
-function closeModal(){$("overlay").classList.add("hidden")}
+function closeModal(){
+  if(!$("importModal").classList.contains("hidden"))clearImportData();
+  $("overlay").classList.add("hidden");
+}
 document.querySelectorAll("[data-close]").forEach(function(b){
   b.addEventListener("click",closeModal);
 });
@@ -1053,7 +1135,8 @@ function openDetail(id){
     '<span class="mono" id="dPwMask">••••••••••</span><span class="mono hidden" id="dPwReal">'+esc(it.password)+"</span>",
     '<button class="btn small" id="dPwToggle">Lihat</button><button class="btn small" data-copy="password">Copy</button>');
   if(it.url){
-    var href=/^https?:\/\//i.test(it.url)?it.url:"https://"+it.url;
+    var href=/^https?:\/\//i.test(it.url)?it.url:
+      (/^\d{1,3}(\.\d{1,3}){3}(:\d+)?$/.test(it.url.trim())?"http://"+it.url.trim():"https://"+it.url);
     rows+=detailRow("URL / Alamat",
       '<a href="'+esc(href)+'" target="_blank" rel="noopener noreferrer">'+esc(it.url)+"</a>",
       '<button class="btn small" data-copy="url">Copy</button>');
@@ -1184,6 +1267,393 @@ $("genUseBtn").addEventListener("click",function(){
   }
   openModal("itemModal");
   toast("Password hasil generate dimasukkan ke form item.");
+});
+
+/* ---------- Import Data CCTV (100% client-side) ----------
+   Parser CSV/TSV tabel CCTV: satu item per NVR/DVR, baris kamera
+   berikutnya (sel merged kosong) digabung ke grup di atasnya.
+   Data hasil parse hanya di memori sampai user menekan Import,
+   lalu tersimpan terenkripsi lewat persist() seperti item lain. */
+function cleanCell(s){
+  return String(s==null?"":s).replace(/ /g," ").replace(/\r\n?/g,"\n").trim();
+}
+function oneLine(s){return cleanCell(s).replace(/\s*\n\s*/g," ").replace(/\s+/g," ").trim()}
+function normText(s){
+  return oneLine(s).toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+}
+function extractIp(s){
+  var m=String(s||"").match(/\b\d{1,3}(?:\.\d{1,3}){3}\b/);
+  return m?m[0]:"";
+}
+function parseDelimited(text,delimiter){
+  var rows=[],row=[],field="",inQuotes=false,i,c;
+  for(i=0;i<text.length;i++){
+    c=text.charAt(i);
+    if(inQuotes){
+      if(c==='"'){
+        if(text.charAt(i+1)==='"'){field+='"';i++}
+        else inQuotes=false;
+      }else field+=c;
+    }else if(c==='"'&&field.trim()===""){
+      field="";inQuotes=true;
+    }else if(c===delimiter){
+      row.push(field);field="";
+    }else if(c==="\n"||c==="\r"){
+      if(c==="\r"&&text.charAt(i+1)==="\n")i++;
+      row.push(field);field="";rows.push(row);row=[];
+    }else field+=c;
+  }
+  row.push(field);rows.push(row);
+  return rows.filter(function(r){
+    return r.some(function(cell){return cleanCell(cell)!==""});
+  });
+}
+function detectDelimiter(text){
+  var lines=text.split(/\r?\n/).filter(function(l){return l.trim()!==""}).slice(0,12);
+  var tabs=0,semis=0,commas=0;
+  lines.forEach(function(l){
+    tabs+=l.split("\t").length-1;
+    semis+=l.split(";").length-1;
+    commas+=l.split(",").length-1;
+  });
+  if(tabs>=2)return "\t";
+  if(semis>commas&&semis>=2)return ";";
+  return ",";
+}
+function mapCctvHeaders(headers){
+  var map={location:-1,device:-1,cred:-1,count:-1,access:-1,camera:-1,record:[],notes:-1};
+  var score=0;
+  headers.forEach(function(h,idx){
+    var n=normText(h);
+    if(!n)return;
+    if(n.indexOf("lokasi")>=0){map.location=idx;score++}
+    else if(n.indexOf("nvr")>=0||n.indexOf("dvr")>=0||(n.indexOf("nama")>=0&&n.indexOf("ip")>=0)){map.device=idx;score++}
+    else if(n.indexOf("password")>=0){map.cred=idx;score++}
+    else if(n.indexOf("jumlah")>=0){map.count=idx;score++}
+    else if(n.indexOf("access")>=0||n.indexOf("akses")>=0){map.access=idx;score++}
+    else if(n.indexOf("kamera")>=0||n.indexOf("camera")>=0){map.camera=idx;score++}
+    else if(n.indexOf("keterangan")>=0||n==="status"){map.notes=idx;score++}
+    else if(n.indexOf("record")>=0||n.indexOf("days")>=0||n.indexOf("playback")>=0||n==="ya"){
+      map.record.push(idx);score++;
+    }
+  });
+  return {map:map,score:score};
+}
+function parseCredCell(raw){
+  var text=cleanCell(raw),username="",password="",extra=[];
+  if(!text)return {username:"",password:"",extra:extra};
+  var um=text.match(/(?:^|[\n;])\s*(?:user(?:name)?|pengguna)\s*[:=]\s*([^\n;]+)/i);
+  if(um)username=um[1].split(/\s+(?:password|encr\w*|encryption)\s*[:=]/i)[0].trim();
+  var pm=text.match(/password\s*[:=]\s*([^\n;]+)/i);
+  if(pm)password=pm[1].split(/\s+(?:encr\w*|encryption|user(?:name)?)\s*[:=]/i)[0].trim();
+  if(!username&&!password&&text.indexOf("/")>0&&text.indexOf("\n")<0){
+    var parts=text.split("/");
+    if(parts.length===2&&parts[0].trim()&&parts[1].trim()){
+      username=parts[0].trim();password=parts[1].trim();
+    }
+  }
+  text.split("\n").forEach(function(line){
+    var l=line.trim();
+    if(!l)return;
+    if(/password\s*[:=]/i.test(l)||/(?:^|\s)(?:user(?:name)?|pengguna)\s*[:=]/i.test(l)){
+      var em=l.match(/((?:encr\w*|encryption[^:=]*)\s*[:=]\s*[^\n;]+)/i);
+      if(em)extra.push(em[1].trim());
+    }else if(extra.indexOf(l)<0){
+      extra.push(l);
+    }
+  });
+  if(!username&&!password&&extra.length===0){
+    extra.push("Sel User & Password di tabel tidak berlabel — periksa tabel sumber bila perlu.");
+  }
+  return {username:username,password:password,extra:extra};
+}
+function finalizeCctvGroup(g){
+  var ip=extractIp(g.deviceRaw);
+  var deviceName=oneLine(g.deviceRaw)
+    .replace(/\b\d{1,3}(?:\.\d{1,3}){3}\b/g," ")
+    .replace(/\bIP\s*[:\-]?\s*/gi," ")
+    .replace(/\s+/g," ").replace(/^[-–—:| ]+|[-–—:| ]+$/g,"").trim();
+  if(!deviceName)deviceName=g.location||"CCTV";
+  var loc=g.location||"";
+  var displayName=deviceName;
+  if(loc&&normText(deviceName).indexOf(normText(loc))<0&&
+     normText(loc).indexOf(normText(deviceName))<0){
+    displayName=deviceName+" ("+loc+")";
+  }
+  var cred=parseCredCell(g.credRaw);
+  var count=g.count||g.cameras.length;
+  var lines=[];
+  if(loc)lines.push("Lokasi: "+loc);
+  if(ip)lines.push("IP: "+ip);
+  lines.push("Jumlah CCTV: "+count+
+    (g.cameras.length&&g.cameras.length!==count?" ("+g.cameras.length+" kamera terdaftar di tabel)":""));
+  if(g.keterangan)lines.push("Keterangan: "+g.keterangan);
+  if(g.records.length)lines.push("Record/Playback: "+g.records.join(", "));
+  if(cred.extra.length){
+    lines.push("");
+    lines.push("Info akses tambahan:");
+    cred.extra.forEach(function(e){lines.push("- "+e)});
+  }
+  if(g.accesses.length){
+    lines.push("");
+    lines.push("User Access:");
+    g.accesses.forEach(function(a){lines.push("- "+a)});
+  }
+  if(g.cameras.length){
+    lines.push("");
+    lines.push("Daftar Kamera:");
+    g.cameras.forEach(function(cam,i){
+      var label=/^\d+\s*[.)]/.test(cam.name)?cam.name:(i+1)+". "+cam.name;
+      if(g.records.length>1&&cam.record)label+=" — "+cam.record;
+      lines.push(label);
+    });
+  }
+  var item={
+    name:displayName,deviceName:deviceName,location:loc,ip:ip,
+    username:cred.username,password:cred.password,
+    type:(cred.username||cred.password)?"login":"note",
+    url:ip,notes:lines.join("\n"),
+    cameraCount:g.cameras.length,count:count,
+    duplicateId:null,duplicateName:""
+  };
+  var dup=findImportDuplicate(item);
+  if(dup){item.duplicateId=dup.id;item.duplicateName=dup.name}
+  return item;
+}
+function findImportDuplicate(item){
+  if(!state.vault)return null;
+  var nameN=normText(item.name),deviceN=normText(item.deviceName);
+  return state.vault.items.find(function(it){
+    var existingN=normText(it.name);
+    var existingIp=extractIp(it.url)||extractIp(it.notes);
+    if(item.ip&&existingIp===item.ip&&
+       (existingN===nameN||existingN.indexOf(deviceN)>=0||deviceN.indexOf(existingN)>=0))return true;
+    if(existingN===nameN)return true;
+    if(!item.ip&&existingN===deviceN)return true;
+    return false;
+  })||null;
+}
+function parseCctvTable(text){
+  if(!cleanCell(text))throw new Error("Data masih kosong. Upload file CSV atau paste tabelnya dulu.");
+  var rows=parseDelimited(text,detectDelimiter(text));
+  if(!rows.length)throw new Error("Tidak ada baris data yang terbaca.");
+  var headerIdx=-1,map=null,i;
+  for(i=0;i<Math.min(10,rows.length);i++){
+    var mapped=mapCctvHeaders(rows[i]);
+    if(mapped.score>=3){headerIdx=i;map=mapped.map;break}
+  }
+  var dataStart=0;
+  if(headerIdx>=0){
+    dataStart=headerIdx+1;
+    /* Header dua baris: RECORD di baris atas, YA / DAYS di bawahnya */
+    if(dataStart<rows.length){
+      var sub=rows[dataStart].map(normText);
+      var isSub=sub.some(function(c){return c==="ya"||c==="days"})&&
+        sub.every(function(c){return c===""||c==="ya"||c==="days"||c==="record"});
+      if(isSub){
+        var merged=rows[headerIdx].slice();
+        rows[dataStart].forEach(function(cell,idx){
+          if(cleanCell(cell))merged[idx]=(cleanCell(merged[idx])+" "+cleanCell(cell)).trim();
+        });
+        map=mapCctvHeaders(merged).map;
+        dataStart++;
+      }
+    }
+    if(map.device<0)map.device=1;
+  }else{
+    var maxCols=Math.max.apply(null,rows.map(function(r){return r.length}));
+    map={location:0,device:1,cred:2,count:3,access:4,camera:5,
+         record:maxCols>=9?[6,7]:[6],notes:maxCols>=9?8:7};
+  }
+  function cell(row,idx){return idx>=0&&idx<row.length?cleanCell(row[idx]):""}
+  var groups=[],current=null,currentLocation="";
+  for(i=dataStart;i<rows.length;i++){
+    var row=rows[i];
+    var lokasi=oneLine(cell(row,map.location));
+    var deviceRaw=cell(row,map.device);
+    var credRaw=cell(row,map.cred);
+    var countRaw=cell(row,map.count);
+    var access=oneLine(cell(row,map.access));
+    var camera=oneLine(cell(row,map.camera));
+    var keterangan=oneLine(cell(row,map.notes));
+    var record=map.record.map(function(idx){return oneLine(cell(row,idx))})
+      .filter(Boolean).join(" ");
+    if(!lokasi&&!deviceRaw&&!credRaw&&!access&&!camera)continue;
+    if(normText(deviceRaw).indexOf("total")===0||normText(lokasi).indexOf("total")===0){
+      current=null;continue;
+    }
+    if(lokasi)currentLocation=lokasi;
+    var countMatch=countRaw.match(/\d+/);
+    var count=countMatch?parseInt(countMatch[0],10):0;
+    if(deviceRaw){
+      current={location:currentLocation,deviceRaw:deviceRaw,credRaw:credRaw,
+        count:count,keterangan:keterangan,cameras:[],accesses:[],records:[]};
+      groups.push(current);
+    }else if(!current){
+      if(!camera&&!access&&!credRaw)continue;
+      current={location:currentLocation,deviceRaw:currentLocation||"CCTV",
+        credRaw:credRaw,count:count,keterangan:keterangan,
+        cameras:[],accesses:[],records:[]};
+      groups.push(current);
+    }else{
+      if(!current.location&&currentLocation)current.location=currentLocation;
+      if(!current.credRaw&&credRaw)current.credRaw=credRaw;
+      if(!current.count&&count)current.count=count;
+      if(keterangan&&keterangan!==current.keterangan){
+        current.keterangan=current.keterangan?
+          current.keterangan+" / "+keterangan:keterangan;
+      }
+    }
+    if(access&&current.accesses.indexOf(access)<0)current.accesses.push(access);
+    if(record&&current.records.indexOf(record)<0)current.records.push(record);
+    if(camera)current.cameras.push({name:camera,record:record});
+  }
+  var items=groups.map(finalizeCctvGroup);
+  if(!items.length){
+    throw new Error("Tidak ada data NVR/DVR yang terbaca. Pastikan baris header dan isi tabel ikut ter-copy, atau file CSV-nya benar.");
+  }
+  return items;
+}
+function clearImportData(){
+  state.importGroups=null;
+  if($("importPaste"))$("importPaste").value="";
+  if($("importCsvFile"))$("importCsvFile").value="";
+  if($("importPreview"))$("importPreview").classList.add("hidden");
+  if($("importPreviewList"))$("importPreviewList").innerHTML="";
+  if($("importSummary"))$("importSummary").textContent="";
+  if($("importErr"))$("importErr").classList.add("hidden");
+  if($("importNowBtn"))$("importNowBtn").classList.add("hidden");
+}
+function openImport(){
+  if(!state.key||!state.vault)return;
+  clearImportData();
+  $("importDupMode").value="skip";
+  openModal("importModal");
+}
+document.querySelectorAll("[data-open-import]").forEach(function(b){
+  b.addEventListener("click",openImport);
+});
+function showImportPreview(groups){
+  state.importGroups=groups;
+  $("importErr").classList.add("hidden");
+  $("importPreview").classList.remove("hidden");
+  $("importNowBtn").classList.remove("hidden");
+  renderImportPreview();
+  $("importPreview").scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+function renderImportPreview(){
+  var groups=state.importGroups||[];
+  var mode=$("importDupMode").value;
+  var dupCount=groups.filter(function(g){return g.duplicateId}).length;
+  var camTotal=groups.reduce(function(s,g){return s+g.cameraCount},0);
+  var importCount=mode==="skip"?groups.length-dupCount:groups.length;
+  $("importSummary").textContent=
+    "Ditemukan "+groups.length+" item NVR/DVR ("+camTotal+" kamera terdaftar). "+
+    (dupCount?dupCount+" item terdeteksi sudah ada di vault (nama + IP sama). ":"Tidak ada duplikat. ")+
+    (mode==="skip"&&dupCount?"Duplikat akan dilewati. ":
+     mode==="overwrite"&&dupCount?"Duplikat akan ditimpa. ":
+     mode==="new"&&dupCount?"Duplikat tetap dibuat sebagai item baru. ":"")+
+    importCount+" item akan diimport ke folder CCTV.";
+  $("importPreviewList").innerHTML=groups.map(function(g){
+    var meta=[];
+    if(g.location)meta.push("Lokasi: "+g.location);
+    if(g.ip)meta.push("IP: "+g.ip);
+    meta.push((g.cameraCount||g.count)+" kamera");
+    meta.push("Password: "+(g.password?"ada":"tidak ada"));
+    if(g.username)meta.push("Username: ada");
+    var badge=g.duplicateId
+      ?'<span class="badge dup">Sudah ada</span>'
+      :(g.password?'<span class="badge ok">Baru</span>':'<span class="badge warn">Tanpa password</span>');
+    return '<div class="preview-row"><div><div class="preview-name">'+esc(g.name)+
+      '</div><div class="preview-meta">'+esc(meta.join(" · "))+"</div></div>"+
+      "<div>"+badge+"</div></div>";
+  }).join("");
+  var btn=$("importNowBtn");
+  btn.disabled=importCount===0;
+  btn.textContent="Import Sekarang ("+importCount+" item)";
+}
+$("importDupMode").addEventListener("change",renderImportPreview);
+$("importParsePasteBtn").addEventListener("click",function(){
+  try{
+    var groups=parseCctvTable($("importPaste").value);
+    $("importPaste").value="";
+    showImportPreview(groups);
+  }catch(err){showErr("importErr",err.message)}
+});
+$("importCsvFile").addEventListener("change",function(){
+  var file=this.files[0];
+  if(!file)return;
+  var reader=new FileReader();
+  reader.onload=function(){
+    try{showImportPreview(parseCctvTable(String(reader.result||"")))}
+    catch(err){showErr("importErr",err.message)}
+    $("importCsvFile").value="";
+  };
+  reader.onerror=function(){
+    showErr("importErr","File tidak bisa dibaca. Coba export ulang sebagai CSV.");
+    $("importCsvFile").value="";
+  };
+  reader.readAsText(file);
+});
+$("importTemplateBtn").addEventListener("click",function(){
+  var csv="﻿LOKASI,Nama & IP NVR/DVR,User & Password,Jumlah cctv,User Access,Nama Kamera,RECORD YA,RECORD DAYS,KETERANGAN\r\n"+
+    "CONTOH LOKASI FIKTIF,\"CONTOH DVR FIKTIF IP: 192.0.2.10\",\"User : contoh_user\nPassword : CONTOH-BUKAN-PASSWORD-ASLI\nEncrypcy : CONTOH\",2,contoh@example.invalid,1. Kamera Contoh Depan,,7 Days Playback,CONTOH - hapus/ganti baris ini\r\n"+
+    ",,,,contoh2@example.invalid,2. Kamera Contoh Belakang,,7 Days Playback,\r\n";
+  var blob=new Blob([csv],{type:"text/csv;charset=utf-8"});
+  var a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="template-import-cctv.csv";
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(a.href)},4000);
+  toast("Template CSV diunduh. Isinya contoh fiktif — ganti dengan datamu.");
+});
+$("importNowBtn").addEventListener("click",function(){
+  var groups=state.importGroups;
+  if(!groups||!groups.length||!state.vault)return;
+  var mode=$("importDupMode").value;
+  var folder=state.vault.folders.find(function(f){
+    return f.name.toLowerCase()==="cctv";
+  });
+  if(!folder){
+    folder={id:uid(),name:"CCTV"};
+    state.vault.folders.push(folder);
+  }
+  var added=0,overwritten=0,skipped=0,now=new Date().toISOString();
+  groups.forEach(function(g){
+    if(g.duplicateId&&mode==="skip"){skipped++;return}
+    if(g.duplicateId&&mode==="overwrite"){
+      var it=findItem(g.duplicateId);
+      if(it){
+        it.name=g.name;it.type=g.type;
+        if(g.username)it.username=g.username;
+        if(g.password)it.password=g.password;
+        it.url=g.url;it.folderId=folder.id;it.notes=g.notes;
+        it.updatedAt=now;overwritten++;return;
+      }
+    }
+    state.vault.items.push({
+      id:uid(),name:g.name,type:g.type,username:g.username,
+      password:g.password,url:g.url,folderId:folder.id,notes:g.notes,
+      favorite:false,createdAt:now,updatedAt:now
+    });
+    added++;
+  });
+  var btn=this;btn.disabled=true;btn.textContent="Mengimport & mengenkripsi…";
+  persist().then(function(){
+    btn.disabled=false;
+    clearImportData();closeModal();
+    switchView("vault");
+    state.filter={kind:"folder",value:folder.id};
+    state.search="";$("searchInput").value="";
+    renderAll();
+    toast("Import selesai: "+added+" item baru"+
+      (overwritten?", "+overwritten+" ditimpa":"")+
+      (skipped?", "+skipped+" duplikat dilewati":"")+
+      ". Semua masuk folder CCTV.");
+  }).catch(function(){
+    btn.disabled=false;renderImportPreview();
+    showErr("importErr","Import gagal disimpan di browser ini. Coba lagi.");
+  });
 });
 
 /* ---------- Reports ---------- */
