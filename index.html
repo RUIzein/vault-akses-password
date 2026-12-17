@@ -35,13 +35,10 @@
     background:radial-gradient(900px 500px at 50% -10%,#1a2d52 0%,var(--bg) 60%)}
   .auth-card{width:100%;max-width:460px;background:var(--panel);border:1px solid var(--line);
     border-radius:18px;padding:32px 30px 26px;box-shadow:0 24px 60px rgba(0,0,0,.45)}
-  .brand{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+  .brand{display:flex;align-items:center;gap:12px;margin-bottom:14px}
   .brand .shield{width:44px;height:44px;border-radius:11px;background:var(--side2);
     display:flex;align-items:center;justify-content:center;flex:none}
   .brand h1{font-size:26px;margin:0;letter-spacing:.2px;font-weight:700}
-  .brand-sub{color:var(--muted);font-size:13.5px;margin:2px 0 0 56px}
-  .auth-card h2{font-size:19px;margin:24px 0 4px}
-  .auth-card .lead{color:var(--muted);font-size:14px;line-height:1.55;margin:0 0 18px}
   label.f{display:block;font-size:13px;color:var(--muted);margin:14px 0 6px;font-weight:600}
   .inp{width:100%;background:var(--bg2);border:1px solid var(--line);border-radius:10px;
     padding:10px 12px;font-size:15px;color:var(--text)}
@@ -226,7 +223,6 @@
     .t-head{display:none}
     .t-row{grid-template-columns:1fr auto 40px;padding:12px 8px}
     .auth-card{padding:26px 20px 22px}
-    .brand-sub{margin-left:0}
     .bar-row{grid-template-columns:110px 1fr 32px}
     .preview-row{grid-template-columns:1fr}
     .page-head h1{flex-basis:100%}
@@ -245,12 +241,9 @@
       </div>
       <h1>Vault Akses</h1>
     </div>
-    <p class="brand-sub">Penyimpanan Username &amp; Password</p>
 
-    <!-- Setup -->
+    <!-- Setup (kunjungan pertama): ID + password, langsung masuk -->
     <form id="setupForm" class="hidden" autocomplete="off">
-      <h2>Buat Akun Admin</h2>
-      <p class="lead">Ini kunjungan pertama di browser ini. Buat akun <span class="role-chip">Administrator</span> kamu sendiri — ID boleh diganti, password kamu tentukan sendiri.</p>
       <label class="f" for="setupId">ID Admin</label>
       <input class="inp" id="setupId" value="admin" autocomplete="username" maxlength="60" required>
       <label class="f" for="setupPw">Password</label>
@@ -258,38 +251,22 @@
         <input class="inp" id="setupPw" type="password" autocomplete="new-password" placeholder="Minimal 8 karakter" required>
         <button type="button" class="btn" data-toggle-pw="setupPw" aria-label="Tampilkan atau sembunyikan password">Lihat</button>
       </div>
-      <div class="strength"><i id="setupStrengthBar"></i></div>
-      <div class="strength-label" id="setupStrengthLabel">Kekuatan password: —</div>
-      <label class="f" for="setupPw2">Konfirmasi Password</label>
-      <div class="pw-row">
-        <input class="inp" id="setupPw2" type="password" autocomplete="new-password" placeholder="Ulangi password" required>
-        <button type="button" class="btn" data-toggle-pw="setupPw2" aria-label="Tampilkan atau sembunyikan konfirmasi password">Lihat</button>
-      </div>
       <div class="err hidden" id="setupErr" role="alert"></div>
-      <button type="submit" class="btn primary block" id="setupBtn">Buat Akun Admin &amp; Masuk</button>
+      <button type="submit" class="btn primary block" id="setupBtn">Masuk</button>
     </form>
 
     <!-- Login -->
     <form id="loginForm" class="hidden" autocomplete="off">
-      <h2>Masuk</h2>
-      <p class="lead">Masuk dengan akun <span class="role-chip">Administrator</span> yang kamu buat di browser ini.</p>
       <label class="f" for="loginId">ID Admin</label>
       <input class="inp" id="loginId" autocomplete="username" maxlength="60" required>
       <label class="f" for="loginPw">Password</label>
       <div class="pw-row">
-        <input class="inp" id="loginPw" type="password" autocomplete="current-password" placeholder="Password admin kamu" required>
+        <input class="inp" id="loginPw" type="password" autocomplete="current-password" required>
         <button type="button" class="btn" data-toggle-pw="loginPw" aria-label="Tampilkan atau sembunyikan password">Lihat</button>
       </div>
       <div class="err hidden" id="loginErr" role="alert"></div>
       <button type="submit" class="btn primary block" id="loginBtn">Masuk</button>
     </form>
-
-    <div class="note">
-      <b>Vault ini milik browser kamu sendiri.</b> Setiap pengunjung membuat akun adminnya sendiri di browsernya. Data dienkripsi di perangkat ini (AES-GCM + PBKDF2) dan hanya hasil enkripsinya yang disimpan di browser ini — tidak ada data yang dikirim ke server, dan kamu tidak bisa melihat vault orang lain, begitu juga sebaliknya.
-    </div>
-    <div class="note warn">
-      <b>Penting:</b> kalau password lupa, data <b>tidak bisa dipulihkan</b> oleh siapa pun. Kalau data browser dihapus, vault ikut hilang — jadi rajin-rajin <b>export backup terenkripsi</b> dari menu Settings setelah masuk.
-    </div>
   </div>
 </div>
 
@@ -754,21 +731,19 @@ function showAuth(){
   }else{
     $("loginForm").classList.add("hidden");
     $("setupForm").classList.remove("hidden");
-    $("setupId").value="admin";$("setupPw").value="";$("setupPw2").value="";
+    $("setupId").value="admin";$("setupPw").value="";
     $("setupErr").classList.add("hidden");
-    $("setupStrengthBar").style.width="0";
-    $("setupStrengthLabel").textContent="Kekuatan password: —";
+    setTimeout(function(){$("setupPw").focus()},50);
   }
 }
 function showErr(id,msg){var e=$(id);e.textContent=msg;e.classList.remove("hidden")}
 
 $("setupForm").addEventListener("submit",function(ev){
   ev.preventDefault();
-  var id=$("setupId").value.trim(),pw=$("setupPw").value,pw2=$("setupPw2").value;
+  var id=$("setupId").value.trim(),pw=$("setupPw").value;
   if(!id)return showErr("setupErr","ID admin tidak boleh kosong.");
   if(pw.length<8)return showErr("setupErr","Password minimal 8 karakter. Buat yang kuat dan mudah kamu ingat.");
-  if(pw!==pw2)return showErr("setupErr","Konfirmasi password tidak sama. Coba ulangi.");
-  var btn=$("setupBtn");btn.disabled=true;btn.textContent="Membuat vault terenkripsi…";
+  var btn=$("setupBtn");btn.disabled=true;btn.textContent="Masuk…";
   var salt=crypto.getRandomValues(new Uint8Array(16));
   deriveKey(pw,salt,KDF_ITER).then(function(key){
     var vault=newVault();
@@ -777,11 +752,11 @@ $("setupForm").addEventListener("submit",function(ev){
         kdf:{name:"PBKDF2",hash:"SHA-256",iterations:KDF_ITER,salt:b64enc(salt)},
         iv:enc.iv,ciphertext:enc.ciphertext,createdAt:new Date().toISOString()};
       saveBlob();state.key=key;state.vault=vault;
-      btn.disabled=false;btn.textContent="Buat Akun Admin & Masuk";
+      btn.disabled=false;btn.textContent="Masuk";
       enterApp();toast("Akun admin \""+id+"\" dibuat. Selamat datang!");
     });
   }).catch(function(){
-    btn.disabled=false;btn.textContent="Buat Akun Admin & Masuk";
+    btn.disabled=false;btn.textContent="Masuk";
     showErr("setupErr","Gagal membuat vault di browser ini. Coba lagi.");
   });
 });
@@ -812,7 +787,6 @@ document.querySelectorAll("[data-toggle-pw]").forEach(function(b){
     b.textContent=inp.type==="password"?"Lihat":"Sembunyi";
   });
 });
-bindStrength("setupPw","setupStrengthBar","setupStrengthLabel");
 bindStrength("newPw","newPwBar","newPwLabel");
 
 /* ---------- App shell ---------- */
