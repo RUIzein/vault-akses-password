@@ -386,7 +386,7 @@
       <div class="page-head"><h1>Tools</h1></div>
       <div class="card">
         <h2>Import Data CCTV</h2>
-        <p>Import tabel NVR/DVR dari file CSV atau paste tabel Excel/Google Sheets. Satu item vault dibuat per NVR/DVR dan langsung masuk folder <b style="color:var(--text)">CCTV</b>, terenkripsi di browser ini.</p>
+        <p>Import tabel NVR/DVR langsung dari file Excel (.xlsx), file CSV, atau paste tabel Excel/Google Sheets. Satu item vault dibuat per NVR/DVR dan langsung masuk folder <b style="color:var(--text)">CCTV</b>, terenkripsi di browser ini.</p>
         <button class="btn primary" data-open-import style="margin-top:10px">Import Data CCTV</button>
       </div>
       <div class="card">
@@ -552,13 +552,20 @@
     <h2 id="importTitle">Import Data CCTV</h2>
     <p class="sub">Satu item vault dibuat per NVR/DVR (bukan per kamera) dan masuk folder <b>CCTV</b>. Baris kamera di bawahnya — termasuk sel gabungan/merged yang kosong — otomatis digabung ke item NVR/DVR di atasnya.</p>
     <div class="note warn" style="margin-top:14px">
-      <b>Keamanan:</b> file/paste hanya dibaca dan diproses di browser ini setelah kamu login, lalu hasilnya tersimpan <b>terenkripsi</b> di browser ini. Tidak ada data yang dikirim ke server. Jangan bagikan file CSV berisi password ke orang lain, dan hapus file CSV-nya setelah import bila tidak diperlukan lagi.
+      <b>Keamanan:</b> file Excel/CSV/paste hanya dibaca dan diproses di browser ini setelah kamu login, lalu hasilnya tersimpan <b>terenkripsi</b> di browser ini. Tidak ada data yang dikirim ke server. Jangan bagikan file Excel/CSV berisi password ke orang lain, dan hapus salinan file-nya setelah import bila tidak diperlukan lagi.
     </div>
 
     <div class="import-box">
-      <h3>Cara 1 — Upload file CSV</h3>
-      <p>Dari <b>Google Sheets</b>: File → Download → Comma Separated Values (.csv). Dari <b>Excel</b>: File → Save As → CSV UTF-8. Sertakan baris header tabelnya.</p>
-      <input class="inp" type="file" id="importCsvFile" accept=".csv,.tsv,.txt,text/csv,text/plain" aria-label="Pilih file CSV data CCTV">
+      <h3>Cara 1 — Upload file Excel (.xlsx) / CSV</h3>
+      <p>Upload file Excel tabel CCTV kamu langsung (<b>.xlsx</b>) — tidak perlu convert ke CSV dulu. File <b>CSV</b> juga bisa. Kalau workbook punya banyak sheet, kamu bisa memilih sheet yang berisi tabel CCTV. Sertakan baris header tabelnya.</p>
+      <input class="inp" type="file" id="importCsvFile" accept=".xlsx,.xls,.xlsm,.csv,.tsv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv,text/plain" aria-label="Pilih file Excel atau CSV data CCTV">
+    </div>
+
+    <div class="import-box hidden" id="importSheetBox">
+      <h3>Pilih Sheet</h3>
+      <p id="importSheetInfo">Workbook ini punya beberapa sheet. Pilih sheet yang berisi tabel CCTV — sheet dengan header CCTV terdeteksi sudah dipilih otomatis.</p>
+      <label class="f" for="importSheetSelect">Sheet tabel CCTV</label>
+      <select class="inp" id="importSheetSelect"></select>
     </div>
 
     <div class="import-box">
@@ -570,6 +577,7 @@
         <button type="button" class="btn" id="importTemplateBtn">Unduh Template CSV</button>
       </div>
       <ol class="import-steps">
+        <li>Dari <b>Excel</b>: simpan sebagai <b>.xlsx</b> (File → Save As → Excel Workbook), lalu upload di Cara 1. Dari <b>Google Sheets</b>: File → Download → Microsoft Excel (.xlsx) atau CSV.</li>
         <li>Template berisi header kolom + baris <b>contoh fiktif</b> — ganti dengan datamu, lalu upload/paste kembali.</li>
         <li>Sel gabungan boleh tetap kosong di baris kamera berikutnya; nilainya diwarisi dari baris NVR/DVR di atasnya.</li>
         <li>Item tanpa password tetap dibuat (sebagai catatan/login tanpa password), import tidak gagal.</li>
@@ -640,6 +648,7 @@ var state = {
   detailItemId:null,
   genTarget:null,
   importGroups:null,
+  importWorkbook:null,
   idleTimer:null,
   clipTimer:null
 };
@@ -730,7 +739,7 @@ function fallbackCopy(text){
 
 /* ---------- Auth screens ---------- */
 function showAuth(){
-  state.key=null;state.vault=null;state.importGroups=null;
+  state.key=null;state.vault=null;state.importGroups=null;state.importWorkbook=null;
   clearTimeout(state.idleTimer);
   $("appView").classList.add("hidden");
   $("authView").classList.remove("hidden");
@@ -1434,8 +1443,15 @@ function findImportDuplicate(item){
   })||null;
 }
 function parseCctvTable(text){
-  if(!cleanCell(text))throw new Error("Data masih kosong. Upload file CSV atau paste tabelnya dulu.");
-  var rows=parseDelimited(text,detectDelimiter(text));
+  if(!cleanCell(text))throw new Error("Data masih kosong. Upload file Excel/CSV atau paste tabelnya dulu.");
+  return parseCctvRows(parseDelimited(text,detectDelimiter(text)));
+}
+function parseCctvRows(inputRows){
+  var rows=(inputRows||[]).map(function(r){
+    return (r||[]).map(function(c){return c==null?"":String(c)});
+  }).filter(function(r){
+    return r.some(function(cell){return cleanCell(cell)!==""});
+  });
   if(!rows.length)throw new Error("Tidak ada baris data yang terbaca.");
   var headerIdx=-1,map=null,i;
   for(i=0;i<Math.min(10,rows.length);i++){
@@ -1510,12 +1526,333 @@ function parseCctvTable(text){
   }
   var items=groups.map(finalizeCctvGroup);
   if(!items.length){
-    throw new Error("Tidak ada data NVR/DVR yang terbaca. Pastikan baris header dan isi tabel ikut ter-copy, atau file CSV-nya benar.");
+    throw new Error("Tidak ada data NVR/DVR yang terbaca. Pastikan sheet/file yang dipilih berisi tabel CCTV lengkap dengan baris headernya.");
   }
   return items;
 }
+/* ---------- Parser Excel mandiri (tanpa library/CDN) ----------
+   .xlsx adalah ZIP berisi XML. Di sini ZIP dibuka di browser
+   (DecompressionStream untuk deflate), lalu workbook/sharedStrings/
+   sheet XML dibaca dengan DOMParser. Sel merged sengaja TIDAK diisi
+   ke baris bawahnya: sel grup (LOKASI/NVR/User/Jumlah/Keterangan)
+   yang kosong di baris kamera berikutnya memang tanda kelanjutan
+   grup, dan parser CCTV di atas sudah mewarisinya. */
+function xmlEls(root,name){
+  return Array.prototype.slice.call(root.getElementsByTagNameNS("*",name));
+}
+function parseXmlText(text,what){
+  var doc=new DOMParser().parseFromString(text,"application/xml");
+  if(xmlEls(doc,"parsererror").length)
+    throw new Error("File Excel tidak valid ("+what+" rusak). Coba simpan ulang sebagai .xlsx.");
+  return doc;
+}
+function readZipEntries(buffer){
+  var view=new DataView(buffer),len=buffer.byteLength,eocd=-1,i;
+  var min=Math.max(0,len-22-65536);
+  for(i=len-22;i>=min;i--){
+    if(view.getUint32(i,true)===0x06054b50){eocd=i;break}
+  }
+  if(eocd<0)throw new Error("File ini bukan .xlsx yang valid. Simpan ulang dari Excel sebagai Excel Workbook (.xlsx), atau upload CSV/paste tabel.");
+  var total=view.getUint16(eocd+10,true);
+  var offset=view.getUint32(eocd+16,true);
+  var entries={},decoder=new TextDecoder("utf-8");
+  for(i=0;i<total;i++){
+    if(offset+46>len||view.getUint32(offset,true)!==0x02014b50)break;
+    var method=view.getUint16(offset+10,true);
+    var compSize=view.getUint32(offset+20,true);
+    var nameLen=view.getUint16(offset+28,true);
+    var extraLen=view.getUint16(offset+30,true);
+    var commentLen=view.getUint16(offset+32,true);
+    var localOffset=view.getUint32(offset+42,true);
+    var name=decoder.decode(new Uint8Array(buffer,offset+46,nameLen));
+    entries[name]={method:method,compSize:compSize,localOffset:localOffset};
+    offset+=46+nameLen+extraLen+commentLen;
+  }
+  return entries;
+}
+function unzipEntry(buffer,entry){
+  var view=new DataView(buffer),off=entry.localOffset;
+  if(off+30>buffer.byteLength||view.getUint32(off,true)!==0x04034b50)
+    return Promise.reject(new Error("File Excel tidak valid (struktur ZIP rusak). Coba simpan ulang sebagai .xlsx."));
+  var nameLen=view.getUint16(off+26,true),extraLen=view.getUint16(off+28,true);
+  var start=off+30+nameLen+extraLen;
+  var compressed=new Uint8Array(buffer,start,entry.compSize);
+  if(entry.method===0)return Promise.resolve(compressed.slice().buffer);
+  if(entry.method!==8)
+    return Promise.reject(new Error("Kompresi file Excel ini tidak didukung browser. Simpan ulang sebagai .xlsx biasa, atau upload CSV/paste tabel."));
+  if(typeof DecompressionStream==="undefined")
+    return Promise.reject(new Error("Browser ini belum mendukung baca .xlsx langsung. Pakai Chrome/Edge terbaru, atau upload CSV/paste tabel dari Excel."));
+  var ds=new DecompressionStream("deflate-raw");
+  var writer=ds.writable.getWriter();
+  writer.write(compressed);writer.close();
+  return new Response(ds.readable).arrayBuffer();
+}
+function zipEntryText(buffer,entries,name){
+  if(!entries[name])return Promise.resolve(null);
+  return unzipEntry(buffer,entries[name]).then(function(buf){
+    return new TextDecoder("utf-8").decode(buf);
+  });
+}
+function parseSharedStrings(xmlText){
+  if(!xmlText)return [];
+  var doc=parseXmlText(xmlText,"sharedStrings");
+  return xmlEls(doc,"si").map(function(si){
+    return xmlEls(si,"t").filter(function(t){
+      var p=t.parentNode;
+      while(p&&p!==si){if(p.localName==="rPh")return false;p=p.parentNode}
+      return true;
+    }).map(function(t){return t.textContent}).join("");
+  });
+}
+function parseDateStyleIds(xmlText){
+  var dateStyles={};
+  if(!xmlText)return dateStyles;
+  var doc;
+  try{doc=parseXmlText(xmlText,"styles")}catch(e){return dateStyles}
+  var custom={};
+  xmlEls(doc,"numFmt").forEach(function(nf){
+    custom[nf.getAttribute("numFmtId")]=nf.getAttribute("formatCode")||"";
+  });
+  var builtinDate={14:1,15:1,16:1,17:1,18:1,19:1,20:1,21:1,22:1,27:1,28:1,29:1,
+    30:1,31:1,32:1,33:1,34:1,35:1,36:1,45:1,46:1,47:1,50:1,57:1};
+  var cellXfs=xmlEls(doc,"cellXfs")[0];
+  if(!cellXfs)return dateStyles;
+  xmlEls(cellXfs,"xf").forEach(function(xf,idx){
+    var fmtId=xf.getAttribute("numFmtId");
+    if(builtinDate[fmtId]){dateStyles[idx]=true;return}
+    var code=(custom[fmtId]||"").replace(/"[^"]*"/g,"").replace(/\[[^\]]*\]/g,"");
+    if(/[ymdhHs]/.test(code))dateStyles[idx]=true;
+  });
+  return dateStyles;
+}
+function excelSerialToText(serial){
+  var n=parseFloat(serial);
+  if(!isFinite(n))return String(serial);
+  if(n>0&&n<1){
+    var secs=Math.round(n*86400);
+    var hh=Math.floor(secs/3600),mm=Math.floor(secs%3600/60),ss=secs%60;
+    return [hh,mm,ss].map(function(x){return (x<10?"0":"")+x}).join(":");
+  }
+  var d=new Date(Date.UTC(1899,11,30)+Math.round(n*86400000));
+  if(isNaN(d.getTime()))return String(serial);
+  var iso=d.toISOString();
+  return n%1===0?iso.slice(0,10):iso.slice(0,10)+" "+iso.slice(11,19);
+}
+function columnIndexFromRef(ref){
+  var m=/^([A-Z]+)/i.exec(ref||"");
+  if(!m)return -1;
+  var col=0,letters=m[1].toUpperCase();
+  for(var i=0;i<letters.length;i++)col=col*26+(letters.charCodeAt(i)-64);
+  return col-1;
+}
+function sheetXmlToRows(xmlText,sharedStrings,dateStyles){
+  var doc=parseXmlText(xmlText,"sheet");
+  var sparse={},maxRow=0,maxCol=-1;
+  xmlEls(doc,"row").forEach(function(rowEl,rowPos){
+    var rowNum=parseInt(rowEl.getAttribute("r"),10);
+    if(!rowNum||rowNum<1)rowNum=rowPos+1;
+    var cells=sparse[rowNum]||(sparse[rowNum]=[]);
+    var nextCol=0;
+    xmlEls(rowEl,"c").forEach(function(c){
+      var col=columnIndexFromRef(c.getAttribute("r"));
+      if(col<0)col=nextCol;
+      nextCol=col+1;
+      var type=c.getAttribute("t")||"n";
+      var vEl=xmlEls(c,"v")[0];
+      var raw=vEl?vEl.textContent:"";
+      var value="";
+      if(type==="s"){
+        var idx=parseInt(raw,10);
+        value=isNaN(idx)?"":(sharedStrings[idx]||"");
+      }else if(type==="inlineStr"){
+        value=xmlEls(c,"t").map(function(t){return t.textContent}).join("");
+      }else if(type==="b"){
+        value=raw==="1"?"TRUE":"FALSE";
+      }else if(type==="str"||type==="e"){
+        value=raw;
+      }else if(raw!==""){
+        var styleIdx=c.getAttribute("s");
+        if(styleIdx!==null&&dateStyles[styleIdx])value=excelSerialToText(raw);
+        else if(/^-?\d+\.0+$/.test(raw))value=raw.replace(/\.0+$/,"");
+        else value=raw;
+      }
+      cells[col]=value;
+      if(col>maxCol)maxCol=col;
+    });
+    if(rowNum>maxRow)maxRow=rowNum;
+  });
+  var rows=[];
+  for(var r=1;r<=maxRow;r++){
+    var src=sparse[r]||[],row=[];
+    for(var cIdx=0;cIdx<=maxCol;cIdx++)row.push(src[cIdx]==null?"":src[cIdx]);
+    rows.push(row);
+  }
+  return rows;
+}
+function resolveSheetTarget(target){
+  if(!target)return "";
+  target=target.replace(/^\//,"");
+  if(target.indexOf("xl/")!==0)target="xl/"+target;
+  var parts=[];
+  target.split("/").forEach(function(p){
+    if(p==="..")parts.pop();
+    else if(p&&p!==".")parts.push(p);
+  });
+  return parts.join("/");
+}
+function parseXlsxWorkbook(buffer){
+  var entries=readZipEntries(buffer);
+  if(!entries["xl/workbook.xml"])
+    throw new Error("File ini bukan .xlsx yang valid. Simpan ulang dari Excel sebagai Excel Workbook (.xlsx), atau upload CSV/paste tabel.");
+  return Promise.all([
+    zipEntryText(buffer,entries,"xl/workbook.xml"),
+    zipEntryText(buffer,entries,"xl/_rels/workbook.xml.rels"),
+    zipEntryText(buffer,entries,"xl/sharedStrings.xml"),
+    zipEntryText(buffer,entries,"xl/styles.xml")
+  ]).then(function(texts){
+    var wbDoc=parseXmlText(texts[0],"workbook");
+    var rels={};
+    if(texts[1]){
+      xmlEls(parseXmlText(texts[1],"workbook rels"),"Relationship").forEach(function(rel){
+        rels[rel.getAttribute("Id")]=rel.getAttribute("Target");
+      });
+    }
+    var sharedStrings=parseSharedStrings(texts[2]);
+    var dateStyles=parseDateStyleIds(texts[3]);
+    var sheetEls=xmlEls(wbDoc,"sheet");
+    if(!sheetEls.length)throw new Error("Workbook Excel ini tidak punya sheet yang bisa dibaca.");
+    var sheets=sheetEls.map(function(sh,i){
+      var rid=sh.getAttribute("r:id")||
+        sh.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships","id");
+      return {
+        name:sh.getAttribute("name")||("Sheet"+(i+1)),
+        state:sh.getAttribute("state")||"visible",
+        path:resolveSheetTarget(rels[rid])||("xl/worksheets/sheet"+(i+1)+".xml")
+      };
+    });
+    var visible=sheets.filter(function(s){return s.state==="visible"});
+    if(visible.length)sheets=visible;
+    var out=[];
+    var chain=Promise.resolve();
+    sheets.forEach(function(sh){
+      chain=chain.then(function(){
+        return zipEntryText(buffer,entries,sh.path).then(function(xmlText){
+          out.push({name:sh.name,
+            rows:xmlText?sheetXmlToRows(xmlText,sharedStrings,dateStyles):[]});
+        });
+      });
+    });
+    return chain.then(function(){return {sheets:out}});
+  });
+}
+/* .xls lama: dukung SpreadsheetML (XML) & tabel HTML bila file-nya begitu;
+   format biner BIFF lama diminta disimpan ulang sebagai .xlsx. */
+function htmlCellText(node){
+  /* Ekstrak teks murni dari DOM hasil parse: markup file tidak pernah
+     dimasukkan ke elemen hidup, jadi event handler di file .xls HTML
+     tidak bisa jalan di origin vault. */
+  var out="";
+  Array.prototype.slice.call(node.childNodes).forEach(function(child){
+    if(child.nodeType===3)out+=child.textContent;
+    else if(child.nodeType===1){
+      var tag=child.tagName.toLowerCase();
+      if(tag==="br")out+="\n";
+      else if(tag!=="script"&&tag!=="style")out+=htmlCellText(child);
+    }
+  });
+  return out;
+}
+function parseLegacyXls(text){
+  if(/<Workbook[\s>]/.test(text)&&/urn:schemas-microsoft-com:office:spreadsheet/.test(text)){
+    var doc=parseXmlText(text,"workbook .xls");
+    var sheets=xmlEls(doc,"Worksheet").map(function(ws,wi){
+      var name=ws.getAttribute("ss:Name")||
+        ws.getAttributeNS("urn:schemas-microsoft-com:office:spreadsheet","Name")||
+        ("Sheet"+(wi+1));
+      var rows=xmlEls(ws,"Row").map(function(rowEl){
+        var row=[],col=0;
+        xmlEls(rowEl,"Cell").forEach(function(cell){
+          var idxAttr=cell.getAttribute("ss:Index")||
+            cell.getAttributeNS("urn:schemas-microsoft-com:office:spreadsheet","Index");
+          if(idxAttr)col=Math.max(col,parseInt(idxAttr,10)-1);
+          var data=xmlEls(cell,"Data")[0];
+          row[col]=data?data.textContent:"";
+          var mergeAcross=parseInt(cell.getAttribute("ss:MergeAcross")||
+            cell.getAttributeNS("urn:schemas-microsoft-com:office:spreadsheet","MergeAcross")||"0",10);
+          col+=1+(isNaN(mergeAcross)?0:mergeAcross);
+        });
+        return row;
+      });
+      return {name:name,rows:rows};
+    });
+    if(sheets.length)return {sheets:sheets};
+  }
+  if(/<table[\s>]/i.test(text)){
+    var htmlDoc=new DOMParser().parseFromString(text,"text/html");
+    var tables=Array.prototype.slice.call(htmlDoc.querySelectorAll("table"));
+    var htmlSheets=tables.map(function(table,ti){
+      var rows=Array.prototype.slice.call(table.querySelectorAll("tr")).map(function(tr){
+        var row=[];
+        Array.prototype.slice.call(tr.querySelectorAll("td,th")).forEach(function(td){
+          row.push(htmlCellText(td));
+          var span=parseInt(td.getAttribute("colspan")||"1",10);
+          for(var k=1;k<(isNaN(span)?1:span);k++)row.push("");
+        });
+        return row;
+      });
+      return {name:"Sheet"+(ti+1),rows:rows};
+    }).filter(function(s){return s.rows.length});
+    if(htmlSheets.length)return {sheets:htmlSheets};
+  }
+  throw new Error("File .xls format lama ini belum bisa dibaca langsung. Di Excel: File → Save As → Excel Workbook (.xlsx), lalu upload file .xlsx-nya — atau paste tabelnya di Cara 2.");
+}
+function sheetHeaderScore(rows){
+  var best=0;
+  (rows||[]).slice(0,10).forEach(function(r){
+    var s=mapCctvHeaders(r).score;
+    if(s>best)best=s;
+  });
+  return best;
+}
+function previewWorkbookSheet(idx){
+  var wb=state.importWorkbook;
+  if(!wb||!wb.sheets[idx])return;
+  $("importSheetSelect").value=String(idx);
+  try{
+    showImportPreview(parseCctvRows(wb.sheets[idx].rows));
+  }catch(err){
+    state.importGroups=null;
+    $("importPreview").classList.add("hidden");
+    $("importNowBtn").classList.add("hidden");
+    showErr("importErr","Sheet \""+wb.sheets[idx].name+"\": "+err.message+
+      (wb.sheets.length>1?" Coba pilih sheet lain di atas.":""));
+  }
+}
+function handleImportedWorkbook(wb,fileName){
+  if(!wb||!wb.sheets||!wb.sheets.length)
+    throw new Error("Tidak ada sheet yang bisa dibaca dari file \""+fileName+"\".");
+  state.importWorkbook=wb;
+  var defaultIdx=0,i;
+  for(i=0;i<wb.sheets.length;i++){
+    if(sheetHeaderScore(wb.sheets[i].rows)>=3){defaultIdx=i;break}
+  }
+  var select=$("importSheetSelect");
+  select.innerHTML=wb.sheets.map(function(sh,idx){
+    var tag=sheetHeaderScore(sh.rows)>=3?" — header CCTV terdeteksi":"";
+    return '<option value="'+idx+'">'+esc(sh.name)+esc(tag)+"</option>";
+  }).join("");
+  $("importSheetBox").classList.toggle("hidden",wb.sheets.length<2);
+  if(wb.sheets.length>1){
+    $("importSheetInfo").textContent="File \""+fileName+"\" punya "+wb.sheets.length+
+      " sheet. Pilih sheet yang berisi tabel CCTV — sheet dengan header CCTV terdeteksi sudah dipilih otomatis.";
+  }
+  previewWorkbookSheet(defaultIdx);
+}
 function clearImportData(){
   state.importGroups=null;
+  state.importWorkbook=null;
+  if($("importSheetBox"))$("importSheetBox").classList.add("hidden");
+  if($("importSheetSelect"))$("importSheetSelect").innerHTML="";
   if($("importPaste"))$("importPaste").value="";
   if($("importCsvFile"))$("importCsvFile").value="";
   if($("importPreview"))$("importPreview").classList.add("hidden");
@@ -1577,23 +1914,46 @@ $("importParsePasteBtn").addEventListener("click",function(){
   try{
     var groups=parseCctvTable($("importPaste").value);
     $("importPaste").value="";
+    state.importWorkbook=null;
+    $("importSheetBox").classList.add("hidden");
     showImportPreview(groups);
   }catch(err){showErr("importErr",err.message)}
+});
+$("importSheetSelect").addEventListener("change",function(){
+  previewWorkbookSheet(parseInt(this.value,10)||0);
 });
 $("importCsvFile").addEventListener("change",function(){
   var file=this.files[0];
   if(!file)return;
-  var reader=new FileReader();
-  reader.onload=function(){
-    try{showImportPreview(parseCctvTable(String(reader.result||"")))}
-    catch(err){showErr("importErr",err.message)}
-    $("importCsvFile").value="";
-  };
-  reader.onerror=function(){
-    showErr("importErr","File tidak bisa dibaca. Coba export ulang sebagai CSV.");
-    $("importCsvFile").value="";
-  };
-  reader.readAsText(file);
+  var input=this;
+  var name=(file.name||"").toLowerCase();
+  function fail(err){
+    showErr("importErr",(err&&err.message)||"File tidak bisa dibaca. Coba lagi.");
+    input.value="";
+  }
+  file.arrayBuffer().then(function(buffer){
+    var head=new Uint8Array(buffer.slice(0,4));
+    var isZip=head[0]===0x50&&head[1]===0x4b; /* "PK" */
+    var isOle=head[0]===0xd0&&head[1]===0xcf&&head[2]===0x11&&head[3]===0xe0;
+    if(isZip||/\.xlsx$/.test(name)||/\.xlsm$/.test(name)){
+      return parseXlsxWorkbook(buffer).then(function(wb){
+        handleImportedWorkbook(wb,file.name);
+        input.value="";
+      });
+    }
+    if(isOle){
+      throw new Error("File .xls format lama ini belum bisa dibaca langsung. Di Excel: File → Save As → Excel Workbook (.xlsx), lalu upload file .xlsx-nya — atau paste tabelnya di Cara 2.");
+    }
+    var text=new TextDecoder("utf-8").decode(buffer);
+    if(/\.xls$/.test(name)){
+      handleImportedWorkbook(parseLegacyXls(text),file.name);
+    }else{
+      state.importWorkbook=null;
+      $("importSheetBox").classList.add("hidden");
+      showImportPreview(parseCctvTable(text));
+    }
+    input.value="";
+  }).catch(fail);
 });
 $("importTemplateBtn").addEventListener("click",function(){
   var csv="﻿LOKASI,Nama & IP NVR/DVR,User & Password,Jumlah cctv,User Access,Nama Kamera,RECORD YA,RECORD DAYS,KETERANGAN\r\n"+
