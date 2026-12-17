@@ -1,0 +1,1333 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>Vault Akses — Penyimpanan Username &amp; Password</title>
+<style>
+  :root{
+    --bg:#0a1120; --bg2:#0d1628; --side:#182740; --side2:#1d2f4d;
+    --panel:#14213a; --panel2:#182845; --line:#2a3c5e; --line2:#223453;
+    --text:#e8eef8; --muted:#9db1cf; --faint:#7288ab;
+    --accent:#8ec5fc; --accent2:#5ea3f7; --accent-ink:#0a1a33;
+    --blue:#7db3f8; --danger:#f28b82; --danger-bg:#3a1f2b;
+    --ok:#7ee2a8; --warn:#ffd479; --warn-bg:#332b16;
+    --radius:12px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    background:var(--bg); color:var(--text); min-height:100vh;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  button,input,select,textarea{font:inherit;color:inherit}
+  button{cursor:pointer;min-height:36px}
+  input,select,textarea{min-height:40px}
+  a{color:var(--blue)}
+  .hidden{display:none !important}
+  :focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+
+  /* ---------- Auth ---------- */
+  .auth-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px 16px;
+    background:radial-gradient(900px 500px at 50% -10%,#1a2d52 0%,var(--bg) 60%)}
+  .auth-card{width:100%;max-width:460px;background:var(--panel);border:1px solid var(--line);
+    border-radius:18px;padding:32px 30px 26px;box-shadow:0 24px 60px rgba(0,0,0,.45)}
+  .brand{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+  .brand .shield{width:44px;height:44px;border-radius:11px;background:var(--side2);
+    display:flex;align-items:center;justify-content:center;flex:none}
+  .brand h1{font-size:26px;margin:0;letter-spacing:.2px;font-weight:700}
+  .brand-sub{color:var(--muted);font-size:13.5px;margin:2px 0 0 56px}
+  .auth-card h2{font-size:19px;margin:24px 0 4px}
+  .auth-card .lead{color:var(--muted);font-size:14px;line-height:1.55;margin:0 0 18px}
+  label.f{display:block;font-size:13px;color:var(--muted);margin:14px 0 6px;font-weight:600}
+  .inp{width:100%;background:var(--bg2);border:1px solid var(--line);border-radius:10px;
+    padding:10px 12px;font-size:15px;color:var(--text)}
+  .inp::placeholder{color:var(--faint)}
+  .inp:focus{border-color:var(--accent2);outline:none;box-shadow:0 0 0 3px rgba(94,163,247,.25)}
+  .pw-row{display:flex;gap:8px}
+  .pw-row .inp{flex:1;min-width:0}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--text);border-radius:10px;padding:9px 16px;font-size:14.5px;font-weight:600}
+  .btn:hover{background:#1f3357}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .btn.primary:hover{background:#a5d1fd}
+  .btn.danger{background:var(--danger-bg);border-color:#5c2b3a;color:var(--danger)}
+  .btn.ghost{background:transparent}
+  .btn.block{width:100%;margin-top:20px;padding:12px}
+  .btn.small{padding:6px 12px;font-size:13.5px;min-height:36px}
+  .btn:disabled{opacity:.55;cursor:not-allowed}
+  .strength{height:6px;border-radius:3px;background:var(--line2);margin-top:8px;overflow:hidden}
+  .strength i{display:block;height:100%;width:0;border-radius:3px;background:var(--danger);transition:width .25s,background .25s}
+  .strength-label{font-size:12.5px;color:var(--muted);margin-top:5px}
+  .note{border:1px solid var(--line);background:var(--bg2);border-radius:12px;padding:13px 15px;
+    font-size:13.5px;line-height:1.6;color:var(--muted);margin-top:20px}
+  .note b{color:var(--text)}
+  .note.warn{border-color:#5a4a1e;background:var(--warn-bg);color:#e8d9ae}
+  .note.warn b{color:var(--warn)}
+  .err{background:var(--danger-bg);border:1px solid #5c2b3a;color:#ffc4bd;border-radius:10px;
+    padding:10px 13px;font-size:14px;margin-top:16px;line-height:1.5}
+  .role-chip{display:inline-flex;align-items:center;gap:6px;background:#173a6e;border:1px solid #2c5aa8;
+    color:#bcd7ff;border-radius:999px;padding:3px 11px;font-size:12.5px;font-weight:700}
+
+  /* ---------- App layout ---------- */
+  .app{display:flex;min-height:100vh}
+  .sidebar{width:248px;flex:none;background:var(--side);border-right:1px solid var(--line2);
+    padding:22px 14px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh}
+  .side-brand{display:flex;align-items:center;gap:10px;padding:2px 8px 18px}
+  .side-brand .shield{width:38px;height:38px;border-radius:10px;background:var(--side2);
+    display:flex;align-items:center;justify-content:center;flex:none}
+  .side-brand .t{font-size:19px;font-weight:700;line-height:1.15}
+  .side-brand .s{font-size:11.5px;color:var(--muted)}
+  .nav-btn{display:flex;align-items:center;gap:11px;width:100%;text-align:left;background:transparent;
+    border:none;color:var(--text);padding:11px 12px;border-radius:10px;font-size:15px;min-height:44px}
+  .nav-btn svg{flex:none;opacity:.85}
+  .nav-btn:hover{background:var(--side2)}
+  .nav-btn.active{background:#43597c;font-weight:700}
+  .side-foot{margin-top:auto;border-top:1px solid var(--line2);padding-top:14px}
+  .side-user{display:flex;align-items:center;gap:10px;padding:4px 8px 12px}
+  .avatar{width:36px;height:36px;border-radius:50%;background:#7b3ff2;color:#fff;font-weight:700;
+    display:flex;align-items:center;justify-content:center;font-size:15px;flex:none;text-transform:uppercase}
+  .side-user .id{font-weight:700;font-size:14.5px;word-break:break-all}
+  .side-user .rl{font-size:12px;color:var(--muted)}
+  .content{flex:1;min-width:0;padding:26px 30px 60px;max-width:1240px;margin:0 auto;width:100%}
+  .page-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+  .page-head h1{font-size:30px;margin:0;font-weight:700;flex:1;min-width:180px}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:20px}
+  .stat{background:var(--panel);border:1px solid var(--line2);border-radius:var(--radius);padding:16px 18px}
+  .stat .n{font-size:28px;font-weight:800;line-height:1}
+  .stat .l{color:var(--muted);font-size:13px;margin-top:6px}
+  .vault-grid{display:grid;grid-template-columns:300px 1fr;gap:22px;align-items:start}
+
+  /* Filter panel */
+  .filters{background:var(--panel);border:1px solid var(--line2);border-radius:var(--radius);overflow:hidden}
+  .filters h3{margin:0;padding:15px 18px;font-size:14px;letter-spacing:1.6px;background:var(--bg2);
+    border-bottom:1px solid var(--line2)}
+  .filters .body{padding:16px 14px 18px}
+  .search-box{position:relative;margin-bottom:14px}
+  .search-box svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);opacity:.7;pointer-events:none}
+  .search-box .inp{padding-left:36px;border-radius:999px}
+  .f-group{margin-top:16px}
+  .f-group:first-of-type{margin-top:4px}
+  .f-title{display:flex;align-items:center;justify-content:space-between;padding:4px 8px;
+    color:var(--blue);font-weight:700;font-size:14.5px}
+  .f-title.plain{color:var(--muted)}
+  .f-add{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;
+    width:36px;height:36px;min-height:36px;font-size:17px;line-height:1;padding:0}
+  .f-add:hover{color:var(--text);background:var(--panel2)}
+  .f-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;border:none;
+    color:var(--text);padding:8px;border-radius:8px;font-size:14.5px;min-height:40px}
+  .f-item:hover{background:var(--panel2)}
+  .f-item.active{background:#1d3a68;color:#cfe5ff;font-weight:700}
+  .f-item .cnt{margin-left:auto;color:var(--faint);font-size:12.5px;font-weight:600}
+  .f-item .dots{margin-left:2px}
+  .icon-btn{background:transparent;border:none;color:var(--muted);width:36px;height:36px;min-height:36px;
+    border-radius:8px;display:inline-flex;align-items:center;justify-content:center;padding:0;flex:none}
+  .icon-btn:hover{background:var(--panel2);color:var(--text)}
+  .fav-star{color:var(--warn)}
+
+  /* Table */
+  .table-card{background:transparent}
+  .t-head,.t-row{display:grid;grid-template-columns:1fr 130px 44px;gap:12px;align-items:center;
+    padding:13px 14px;border-bottom:1px solid var(--line2)}
+  .t-head{color:var(--muted);font-weight:600;font-size:14.5px;padding-top:6px}
+  .t-row:hover{background:rgba(24,40,69,.55)}
+  .t-name{display:flex;align-items:center;gap:13px;min-width:0}
+  .t-ico{width:38px;height:38px;border-radius:9px;background:var(--panel2);border:1px solid var(--line2);
+    display:flex;align-items:center;justify-content:center;flex:none;color:var(--muted)}
+  .t-name .nm{color:var(--blue);font-weight:700;font-size:15.5px;background:none;border:none;padding:4px 0;
+    text-align:left;min-height:32px;word-break:break-word}
+  .t-name .nm:hover{text-decoration:underline}
+  .t-name .un{color:var(--muted);font-size:13.5px;word-break:break-all}
+  .owner{display:inline-block;background:#173a6e;border:1px solid #2c5aa8;color:#bcd7ff;
+    border-radius:7px;padding:3px 12px;font-size:13px;font-weight:700}
+  .empty{border:1px dashed var(--line);border-radius:var(--radius);padding:44px 24px;text-align:center;color:var(--muted)}
+  .empty .big{font-size:17px;color:var(--text);font-weight:700;margin-bottom:6px}
+  .empty p{margin:0 0 18px;line-height:1.6;font-size:14.5px}
+
+  /* Dropdown menu */
+  .menu{position:fixed;z-index:80;background:var(--panel2);border:1px solid var(--line);border-radius:12px;
+    box-shadow:0 18px 44px rgba(0,0,0,.5);padding:6px;min-width:210px}
+  .menu button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:none;
+    color:var(--text);padding:10px 12px;border-radius:8px;font-size:14.5px;min-height:40px}
+  .menu button:hover{background:#27406c}
+  .menu button.danger{color:var(--danger)}
+
+  /* Modal */
+  .overlay{position:fixed;inset:0;background:rgba(4,8,18,.72);z-index:90;display:flex;
+    align-items:flex-start;justify-content:center;padding:26px 14px;overflow-y:auto}
+  .modal{background:var(--panel);border:1px solid var(--line);border-radius:16px;width:100%;max-width:540px;
+    padding:24px 24px 22px;box-shadow:0 28px 70px rgba(0,0,0,.55)}
+  .modal h2{margin:0 0 4px;font-size:20px}
+  .modal .sub{color:var(--muted);font-size:14px;margin:0 0 8px;line-height:1.55}
+  .modal .actions{display:flex;gap:10px;justify-content:flex-end;margin-top:24px;flex-wrap:wrap}
+  textarea.inp{min-height:84px;resize:vertical;line-height:1.5}
+  select.inp{appearance:none}
+  .check{display:flex;align-items:center;gap:10px;margin-top:16px;font-size:14.5px;cursor:pointer;min-height:40px}
+  .check input{width:20px;height:20px;accent-color:var(--accent2);flex:none}
+  .detail-row{border-bottom:1px solid var(--line2);padding:12px 2px}
+  .detail-row .k{font-size:12.5px;color:var(--faint);font-weight:700;letter-spacing:.6px;text-transform:uppercase}
+  .detail-row .v{display:flex;align-items:center;gap:8px;margin-top:5px;font-size:15.5px;word-break:break-all}
+  .detail-row .v .grow{flex:1;min-width:0}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+
+  /* Settings / reports / tools */
+  .card{background:var(--panel);border:1px solid var(--line2);border-radius:var(--radius);
+    padding:22px;margin-bottom:18px;max-width:680px}
+  .card h2{margin:0 0 6px;font-size:18px}
+  .card p{color:var(--muted);font-size:14px;line-height:1.6;margin:0 0 6px}
+  .bar-row{display:grid;grid-template-columns:150px 1fr 36px;gap:12px;align-items:center;margin-top:12px;font-size:14px}
+  .bar{height:10px;background:var(--line2);border-radius:5px;overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--accent2);border-radius:5px}
+  .gen-out{display:flex;gap:8px;margin-top:14px}
+  .gen-out .inp{flex:1;min-width:0;font-size:16px}
+  input[type=range]{width:100%;accent-color:var(--accent2);min-height:36px}
+  .toast{position:fixed;left:50%;bottom:calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    transform:translateX(-50%);background:#1d3a68;border:1px solid #2c5aa8;color:#e3efff;z-index:120;
+    padding:12px 20px;border-radius:999px;font-size:14.5px;font-weight:600;box-shadow:0 14px 36px rgba(0,0,0,.5);
+    max-width:92vw;text-align:center}
+
+  @media (max-width:900px){
+    .app{flex-direction:column}
+    .sidebar{width:100%;height:auto;position:static;flex-direction:row;flex-wrap:wrap;align-items:center;
+      padding:12px 12px 10px;gap:6px}
+    .side-brand{padding:0 6px 0 2px;order:1}
+    .side-brand .s{display:none}
+    .nav-btn{order:3;flex:1;justify-content:center;padding:9px 6px;font-size:13px;min-height:42px;gap:6px}
+    .side-foot{order:2;margin:0 0 0 auto;border:none;padding:0;display:flex;align-items:center;gap:8px}
+    .side-foot .btn{width:auto !important}
+    .side-user{padding:0}
+    .side-user .meta{display:none}
+    .content{padding:20px 16px 56px}
+    .page-head h1{font-size:25px}
+    .vault-grid{grid-template-columns:1fr;gap:16px}
+    .stats{gap:10px}
+    .stat{padding:13px 14px}
+    .stat .n{font-size:23px}
+    .t-head{display:none}
+    .t-row{grid-template-columns:1fr auto 40px;padding:12px 8px}
+    .auth-card{padding:26px 20px 22px}
+    .brand-sub{margin-left:0}
+    .bar-row{grid-template-columns:110px 1fr 32px}
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ AUTH ============ -->
+<div class="auth-wrap" id="authView">
+  <div class="auth-card">
+    <div class="brand">
+      <div class="shield" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 2.5 4.5 5v6c0 4.8 3.2 8.6 7.5 10.5C16.3 19.6 19.5 15.8 19.5 11V5L12 2.5Z" fill="#8ec5fc"/><path d="m8.8 12 2.2 2.2 4.2-4.4" stroke="#0a1a33" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <h1>Vault Akses</h1>
+    </div>
+    <p class="brand-sub">Penyimpanan Username &amp; Password</p>
+
+    <!-- Setup -->
+    <form id="setupForm" class="hidden" autocomplete="off">
+      <h2>Buat Akun Admin</h2>
+      <p class="lead">Ini kunjungan pertama di browser ini. Buat akun <span class="role-chip">Administrator</span> kamu sendiri — ID boleh diganti, password kamu tentukan sendiri.</p>
+      <label class="f" for="setupId">ID Admin</label>
+      <input class="inp" id="setupId" value="admin" autocomplete="username" maxlength="60" required>
+      <label class="f" for="setupPw">Password</label>
+      <div class="pw-row">
+        <input class="inp" id="setupPw" type="password" autocomplete="new-password" placeholder="Minimal 8 karakter" required>
+        <button type="button" class="btn" data-toggle-pw="setupPw" aria-label="Tampilkan atau sembunyikan password">Lihat</button>
+      </div>
+      <div class="strength"><i id="setupStrengthBar"></i></div>
+      <div class="strength-label" id="setupStrengthLabel">Kekuatan password: —</div>
+      <label class="f" for="setupPw2">Konfirmasi Password</label>
+      <div class="pw-row">
+        <input class="inp" id="setupPw2" type="password" autocomplete="new-password" placeholder="Ulangi password" required>
+        <button type="button" class="btn" data-toggle-pw="setupPw2" aria-label="Tampilkan atau sembunyikan konfirmasi password">Lihat</button>
+      </div>
+      <div class="err hidden" id="setupErr" role="alert"></div>
+      <button type="submit" class="btn primary block" id="setupBtn">Buat Akun Admin &amp; Masuk</button>
+    </form>
+
+    <!-- Login -->
+    <form id="loginForm" class="hidden" autocomplete="off">
+      <h2>Masuk</h2>
+      <p class="lead">Masuk dengan akun <span class="role-chip">Administrator</span> yang kamu buat di browser ini.</p>
+      <label class="f" for="loginId">ID Admin</label>
+      <input class="inp" id="loginId" autocomplete="username" maxlength="60" required>
+      <label class="f" for="loginPw">Password</label>
+      <div class="pw-row">
+        <input class="inp" id="loginPw" type="password" autocomplete="current-password" placeholder="Password admin kamu" required>
+        <button type="button" class="btn" data-toggle-pw="loginPw" aria-label="Tampilkan atau sembunyikan password">Lihat</button>
+      </div>
+      <div class="err hidden" id="loginErr" role="alert"></div>
+      <button type="submit" class="btn primary block" id="loginBtn">Masuk</button>
+    </form>
+
+    <div class="note">
+      <b>Vault ini milik browser kamu sendiri.</b> Setiap pengunjung membuat akun adminnya sendiri di browsernya. Data dienkripsi di perangkat ini (AES-GCM + PBKDF2) dan hanya hasil enkripsinya yang disimpan di browser ini — tidak ada data yang dikirim ke server, dan kamu tidak bisa melihat vault orang lain, begitu juga sebaliknya.
+    </div>
+    <div class="note warn">
+      <b>Penting:</b> kalau password lupa, data <b>tidak bisa dipulihkan</b> oleh siapa pun. Kalau data browser dihapus, vault ikut hilang — jadi rajin-rajin <b>export backup terenkripsi</b> dari menu Settings setelah masuk.
+    </div>
+  </div>
+</div>
+
+<!-- ============ APP ============ -->
+<div class="app hidden" id="appView">
+  <aside class="sidebar">
+    <div class="side-brand">
+      <div class="shield" aria-hidden="true">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M12 2.5 4.5 5v6c0 4.8 3.2 8.6 7.5 10.5C16.3 19.6 19.5 15.8 19.5 11V5L12 2.5Z" fill="#8ec5fc"/><path d="m8.8 12 2.2 2.2 4.2-4.4" stroke="#0a1a33" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div>
+        <div class="t">Vault Akses</div>
+        <div class="s">Penyimpanan Password</div>
+      </div>
+    </div>
+    <button class="nav-btn active" data-view="vault" aria-label="Vaults">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="12" cy="12" r="3.2"/><path d="M12 5.5v2M12 16.5v2M5.5 12h2M16.5 12h2"/></svg>
+      <span>Vaults</span>
+    </button>
+    <button class="nav-btn" data-view="tools" aria-label="Tools">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M14.5 6.5a4 4 0 0 1 5.6-3.6l-3 3 1 2.6 2.6 1a4 4 0 0 1-5.2 4.7L7 22.7a2 2 0 0 1-2.8-2.8l8.5-8.5a4 4 0 0 1 1.8-4.9Z" transform="scale(.92) translate(1 0)"/></svg>
+      <span>Tools</span>
+    </button>
+    <button class="nav-btn" data-view="reports" aria-label="Reports">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>
+      <span>Reports</span>
+    </button>
+    <button class="nav-btn" data-view="settings" aria-label="Settings">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>
+      <span>Settings</span>
+    </button>
+    <div class="side-foot">
+      <div class="side-user">
+        <div class="avatar" id="avatarInitial">A</div>
+        <div class="meta">
+          <div class="id" id="sideAdminId">admin</div>
+          <div class="rl">Administrator</div>
+        </div>
+      </div>
+      <button class="btn small" id="lockBtn" style="width:100%">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+        Kunci Vault
+      </button>
+    </div>
+  </aside>
+
+  <main class="content">
+    <!-- VAULT VIEW -->
+    <section id="view-vault">
+      <div class="page-head">
+        <h1>Semua Vault</h1>
+        <button class="btn primary" id="newItemBtn">+ Baru</button>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="n" id="statItems">0</div><div class="l">Total Item</div></div>
+        <div class="stat"><div class="n" id="statFolders">0</div><div class="l">Folder</div></div>
+        <div class="stat"><div class="n" id="statFavs">0</div><div class="l">Favorit</div></div>
+      </div>
+      <div class="vault-grid">
+        <div class="filters">
+          <h3>FILTER</h3>
+          <div class="body">
+            <div class="search-box">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9db1cf" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <input class="inp" id="searchInput" type="search" placeholder="Cari item, username, URL…" aria-label="Cari item">
+            </div>
+            <div class="f-group">
+              <div class="f-title">Semua Vault</div>
+              <div id="typeFilters"></div>
+            </div>
+            <div class="f-group">
+              <div class="f-title plain">Folders
+                <button class="f-add" id="newFolderBtn" aria-label="Buat folder baru" title="Folder baru">+</button>
+              </div>
+              <div id="folderFilters"></div>
+            </div>
+          </div>
+        </div>
+        <div class="table-card">
+          <div class="t-head"><div>Nama</div><div>Pemilik</div><div></div></div>
+          <div id="itemList"></div>
+          <div class="empty hidden" id="emptyState">
+            <div class="big" id="emptyTitle">Vault masih kosong</div>
+            <p id="emptyText">Belum ada data tersimpan. Tambahkan username &amp; password pertamamu, semuanya terenkripsi di browser ini.</p>
+            <button class="btn primary" id="emptyNewBtn">+ Tambah Item Pertama</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TOOLS VIEW -->
+    <section id="view-tools" class="hidden">
+      <div class="page-head"><h1>Tools</h1></div>
+      <div class="card">
+        <h2>Generator Password</h2>
+        <p>Buat password acak yang kuat. Password dibuat di browser ini dan tidak dikirim ke mana pun.</p>
+        <div id="genTool"></div>
+      </div>
+    </section>
+
+    <!-- REPORTS VIEW -->
+    <section id="view-reports" class="hidden">
+      <div class="page-head"><h1>Reports</h1></div>
+      <div class="stats">
+        <div class="stat"><div class="n" id="repItems">0</div><div class="l">Total Item</div></div>
+        <div class="stat"><div class="n" id="repFolders">0</div><div class="l">Folder</div></div>
+        <div class="stat"><div class="n" id="repFavs">0</div><div class="l">Favorit</div></div>
+      </div>
+      <div class="card">
+        <h2>Item per Tipe</h2>
+        <div id="repByType"></div>
+      </div>
+      <div class="card">
+        <h2>Item per Folder</h2>
+        <div id="repByFolder"></div>
+      </div>
+      <div class="card">
+        <h2>Kesehatan Password</h2>
+        <p id="repHealth">—</p>
+      </div>
+    </section>
+
+    <!-- SETTINGS VIEW -->
+    <section id="view-settings" class="hidden">
+      <div class="page-head"><h1>Settings</h1></div>
+      <div class="card">
+        <h2>Akun Admin</h2>
+        <p>ID saat ini: <b id="setAdminId" style="color:var(--text)">admin</b> &nbsp;<span class="role-chip">Administrator</span></p>
+        <label class="f" for="newAdminId">Ganti ID Admin</label>
+        <div class="pw-row">
+          <input class="inp" id="newAdminId" maxlength="60" autocomplete="off">
+          <button class="btn" id="changeIdBtn">Simpan ID</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Ganti Password Admin</h2>
+        <p>Password baru akan dipakai untuk mengenkripsi ulang seluruh vault.</p>
+        <label class="f" for="curPw">Password Saat Ini</label>
+        <input class="inp" id="curPw" type="password" autocomplete="current-password">
+        <label class="f" for="newPw">Password Baru</label>
+        <div class="pw-row">
+          <input class="inp" id="newPw" type="password" autocomplete="new-password" placeholder="Minimal 8 karakter">
+          <button type="button" class="btn" data-toggle-pw="newPw">Lihat</button>
+        </div>
+        <div class="strength"><i id="newPwBar"></i></div>
+        <div class="strength-label" id="newPwLabel">Kekuatan password: —</div>
+        <label class="f" for="newPw2">Konfirmasi Password Baru</label>
+        <input class="inp" id="newPw2" type="password" autocomplete="new-password">
+        <div class="err hidden" id="changePwErr" role="alert"></div>
+        <button class="btn primary" id="changePwBtn" style="margin-top:18px">Ganti Password</button>
+      </div>
+      <div class="card">
+        <h2>Backup Terenkripsi</h2>
+        <p>Export menghasilkan file backup yang tetap terenkripsi dengan password admin kamu (tidak pernah export dalam bentuk teks biasa). Simpan file ini di tempat aman — kalau data browser terhapus, backup inilah satu-satunya jalan memulihkan vault.</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
+          <button class="btn" id="exportBtn">Export Backup</button>
+          <button class="btn" id="importBtn">Import Backup</button>
+          <input type="file" id="importFile" accept=".json,application/json" class="hidden">
+        </div>
+      </div>
+      <div class="card">
+        <h2>Keamanan Sesi</h2>
+        <p>Vault terkunci otomatis setelah <b style="color:var(--text)">5 menit</b> tidak ada aktivitas. Saat kamu menyalin username/password, clipboard dibersihkan otomatis setelah sekitar 30 detik.</p>
+        <button class="btn" id="lockBtn2" style="margin-top:10px">Kunci Vault Sekarang</button>
+      </div>
+      <div class="card">
+        <h2 style="color:var(--danger)">Hapus Vault</h2>
+        <p>Menghapus akun admin dan seluruh data terenkripsi dari browser ini secara permanen. Tindakan ini tidak bisa dibatalkan.</p>
+        <button class="btn danger" id="deleteVaultBtn" style="margin-top:10px">Hapus Vault dari Browser Ini</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ============ MODALS ============ -->
+<div class="overlay hidden" id="overlay">
+  <!-- Item form -->
+  <div class="modal hidden" id="itemModal" role="dialog" aria-modal="true" aria-labelledby="itemModalTitle">
+    <h2 id="itemModalTitle">Item Baru</h2>
+    <p class="sub">Data disimpan terenkripsi di browser ini.</p>
+    <form id="itemForm">
+      <label class="f" for="itName">Nama *</label>
+      <input class="inp" id="itName" maxlength="120" placeholder="cth. Mikrotik Tebet" required>
+      <label class="f" for="itType">Tipe</label>
+      <select class="inp" id="itType">
+        <option value="login">Login</option>
+        <option value="card">Kartu</option>
+        <option value="identity">Identitas</option>
+        <option value="note">Catatan Aman</option>
+        <option value="ssh">Kunci SSH</option>
+      </select>
+      <label class="f" for="itUsername">Username</label>
+      <input class="inp" id="itUsername" maxlength="200" autocomplete="off" placeholder="cth. admin">
+      <label class="f" for="itPassword">Password</label>
+      <div class="pw-row">
+        <input class="inp mono" id="itPassword" type="password" autocomplete="off" placeholder="Password">
+        <button type="button" class="btn" data-toggle-pw="itPassword">Lihat</button>
+        <button type="button" class="btn" id="itGenBtn" title="Buat password acak">Generate</button>
+      </div>
+      <label class="f" for="itUrl">URL / Alamat</label>
+      <input class="inp" id="itUrl" maxlength="500" autocomplete="off" placeholder="cth. https://… atau 192.168.1.1">
+      <label class="f" for="itFolder">Folder</label>
+      <select class="inp" id="itFolder"></select>
+      <label class="f" for="itNotes">Catatan</label>
+      <textarea class="inp" id="itNotes" maxlength="4000" placeholder="Catatan tambahan (opsional)"></textarea>
+      <label class="check"><input type="checkbox" id="itFav"> Tandai sebagai Favorit</label>
+      <div class="actions">
+        <button type="button" class="btn ghost" data-close>Batal</button>
+        <button type="submit" class="btn primary" id="itemSaveBtn">Simpan</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Detail -->
+  <div class="modal hidden" id="detailModal" role="dialog" aria-modal="true">
+    <h2 id="dName">—</h2>
+    <p class="sub" id="dMeta">—</p>
+    <div id="dBody"></div>
+    <div class="actions">
+      <button type="button" class="btn danger" id="dDelete">Hapus</button>
+      <button type="button" class="btn" data-close>Tutup</button>
+      <button type="button" class="btn primary" id="dEdit">Edit</button>
+    </div>
+  </div>
+
+  <!-- Folder form -->
+  <div class="modal hidden" id="folderModal" role="dialog" aria-modal="true">
+    <h2 id="folderModalTitle">Folder Baru</h2>
+    <form id="folderForm">
+      <label class="f" for="folderName">Nama Folder *</label>
+      <input class="inp" id="folderName" maxlength="80" placeholder="cth. Tebet" required>
+      <div class="err hidden" id="folderErr" role="alert"></div>
+      <div class="actions">
+        <button type="button" class="btn ghost" data-close>Batal</button>
+        <button type="submit" class="btn primary">Simpan Folder</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Generator -->
+  <div class="modal hidden" id="genModal" role="dialog" aria-modal="true">
+    <h2>Generator Password</h2>
+    <p class="sub">Password acak dibuat di browser ini.</p>
+    <div id="genModalBody"></div>
+    <div class="actions">
+      <button type="button" class="btn ghost" data-close>Batal</button>
+      <button type="button" class="btn" id="genCopyBtn">Copy</button>
+      <button type="button" class="btn primary hidden" id="genUseBtn">Pakai Password Ini</button>
+    </div>
+  </div>
+
+  <!-- Confirm / prompt -->
+  <div class="modal hidden" id="confirmModal" role="dialog" aria-modal="true">
+    <h2 id="cTitle">Konfirmasi</h2>
+    <p class="sub" id="cText">—</p>
+    <div id="cExtra"></div>
+    <div class="err hidden" id="cErr" role="alert"></div>
+    <div class="actions">
+      <button type="button" class="btn ghost" data-close>Batal</button>
+      <button type="button" class="btn primary" id="cOk">Ya, Lanjutkan</button>
+    </div>
+  </div>
+</div>
+
+<div class="menu hidden" id="rowMenu" role="menu"></div>
+<div class="toast hidden" id="toast" role="status"></div>
+
+<script>
+"use strict";
+/* Vault Akses (publik/static): akun admin + vault dibuat & disimpan
+   terenkripsi di browser pengunjung masing-masing. Tidak ada server. */
+var LS_KEY = "vaultAksesPublik.v1";
+var KDF_ITER = 600000;
+var AUTO_LOCK_MS = 5 * 60 * 1000;
+var CLIP_CLEAR_MS = 30000;
+var TYPES = {
+  login:{label:"Login"}, card:{label:"Kartu"}, identity:{label:"Identitas"},
+  note:{label:"Catatan Aman"}, ssh:{label:"Kunci SSH"}
+};
+var DEFAULT_FOLDERS = ["Tebet","Command Center","Finance","Network/Mikrotik","Pribadi"];
+
+var state = {
+  blob:null,        // stored encrypted record
+  key:null,         // CryptoKey while unlocked
+  vault:null,       // decrypted {folders:[{id,name}], items:[...]}
+  filter:{kind:"all", value:null},  // kind: all|fav|type|folder
+  search:"",
+  editingItemId:null,
+  editingFolderId:null,
+  detailItemId:null,
+  genTarget:null,
+  idleTimer:null,
+  clipTimer:null
+};
+
+function $(id){return document.getElementById(id)}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,10)}
+function b64enc(buf){var b=new Uint8Array(buf),s="";for(var i=0;i<b.length;i+=0x8000){
+  s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000))}return btoa(s)}
+function b64dec(s){var bin=atob(s),b=new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);return b}
+var toastTimer=null;
+function toast(msg){var t=$("toast");t.textContent=msg;t.classList.remove("hidden");
+  clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.classList.add("hidden")},3200)}
+
+/* ---------- Crypto ---------- */
+function deriveKey(password,salt,iter){
+  return crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveKey"])
+  .then(function(base){return crypto.subtle.deriveKey(
+    {name:"PBKDF2",salt:salt,iterations:iter,hash:"SHA-256"},base,
+    {name:"AES-GCM",length:256},false,["encrypt","decrypt"])});
+}
+function encryptVault(key,vault){
+  var iv=crypto.getRandomValues(new Uint8Array(12));
+  var data=new TextEncoder().encode(JSON.stringify(vault));
+  return crypto.subtle.encrypt({name:"AES-GCM",iv:iv},key,data)
+    .then(function(ct){return {iv:b64enc(iv),ciphertext:b64enc(ct)}});
+}
+function decryptVault(key,rec){
+  return crypto.subtle.decrypt({name:"AES-GCM",iv:b64dec(rec.iv)},key,b64dec(rec.ciphertext))
+    .then(function(pt){return JSON.parse(new TextDecoder().decode(pt))});
+}
+function loadBlob(){
+  try{var raw=localStorage.getItem(LS_KEY);return raw?JSON.parse(raw):null}catch(e){return null}
+}
+function saveBlob(){localStorage.setItem(LS_KEY,JSON.stringify(state.blob))}
+function persist(){
+  return encryptVault(state.key,state.vault).then(function(enc){
+    state.blob.iv=enc.iv;state.blob.ciphertext=enc.ciphertext;
+    state.blob.updatedAt=new Date().toISOString();saveBlob();
+  });
+}
+function newVault(){
+  return {folders:DEFAULT_FOLDERS.map(function(n){return{id:uid(),name:n}}),items:[]};
+}
+
+/* ---------- Password strength ---------- */
+function strength(pw){
+  if(!pw)return{score:0,label:"—",color:"var(--danger)"};
+  var s=0;
+  if(pw.length>=8)s++; if(pw.length>=12)s++; if(pw.length>=16)s++;
+  if(/[a-z]/.test(pw)&&/[A-Z]/.test(pw))s++;
+  if(/\d/.test(pw))s++;
+  if(/[^A-Za-z0-9]/.test(pw))s++;
+  var labels=["Sangat lemah","Lemah","Lemah","Sedang","Kuat","Sangat kuat","Sangat kuat"];
+  var colors=["#f28b82","#f28b82","#f6a97c","#ffd479","#a8dd8e","#7ee2a8","#7ee2a8"];
+  return{score:s,label:labels[s],color:colors[s]};
+}
+function bindStrength(inputId,barId,labelId){
+  $(inputId).addEventListener("input",function(){
+    var st=strength(this.value);
+    var bar=$(barId);bar.style.width=(st.score/6*100)+"%";bar.style.background=st.color;
+    $(labelId).textContent="Kekuatan password: "+st.label+
+      (this.value&&this.value.length<8?" (minimal 8 karakter)":"");
+  });
+}
+
+/* ---------- Clipboard ---------- */
+function copyText(text,what){
+  function done(){
+    toast(what+" disalin. Clipboard dibersihkan otomatis ±30 detik.");
+    clearTimeout(state.clipTimer);
+    state.clipTimer=setTimeout(function(){
+      if(navigator.clipboard&&navigator.clipboard.writeText)
+        navigator.clipboard.writeText("").catch(function(){});
+    },CLIP_CLEAR_MS);
+  }
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done).catch(function(){fallbackCopy(text);done()});
+  }else{fallbackCopy(text);done()}
+}
+function fallbackCopy(text){
+  var ta=document.createElement("textarea");ta.value=text;
+  ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);
+  ta.select();try{document.execCommand("copy")}catch(e){}ta.remove();
+}
+
+/* ---------- Auth screens ---------- */
+function showAuth(){
+  state.key=null;state.vault=null;
+  clearTimeout(state.idleTimer);
+  $("appView").classList.add("hidden");
+  $("authView").classList.remove("hidden");
+  closeModal();hideMenu();
+  state.blob=loadBlob();
+  if(state.blob){
+    $("setupForm").classList.add("hidden");
+    $("loginForm").classList.remove("hidden");
+    $("loginId").value=state.blob.adminId||"admin";
+    $("loginPw").value="";$("loginErr").classList.add("hidden");
+    setTimeout(function(){$("loginPw").focus()},50);
+  }else{
+    $("loginForm").classList.add("hidden");
+    $("setupForm").classList.remove("hidden");
+    $("setupId").value="admin";$("setupPw").value="";$("setupPw2").value="";
+    $("setupErr").classList.add("hidden");
+    $("setupStrengthBar").style.width="0";
+    $("setupStrengthLabel").textContent="Kekuatan password: —";
+  }
+}
+function showErr(id,msg){var e=$(id);e.textContent=msg;e.classList.remove("hidden")}
+
+$("setupForm").addEventListener("submit",function(ev){
+  ev.preventDefault();
+  var id=$("setupId").value.trim(),pw=$("setupPw").value,pw2=$("setupPw2").value;
+  if(!id)return showErr("setupErr","ID admin tidak boleh kosong.");
+  if(pw.length<8)return showErr("setupErr","Password minimal 8 karakter. Buat yang kuat dan mudah kamu ingat.");
+  if(pw!==pw2)return showErr("setupErr","Konfirmasi password tidak sama. Coba ulangi.");
+  var btn=$("setupBtn");btn.disabled=true;btn.textContent="Membuat vault terenkripsi…";
+  var salt=crypto.getRandomValues(new Uint8Array(16));
+  deriveKey(pw,salt,KDF_ITER).then(function(key){
+    var vault=newVault();
+    return encryptVault(key,vault).then(function(enc){
+      state.blob={version:1,adminId:id,role:"Administrator",
+        kdf:{name:"PBKDF2",hash:"SHA-256",iterations:KDF_ITER,salt:b64enc(salt)},
+        iv:enc.iv,ciphertext:enc.ciphertext,createdAt:new Date().toISOString()};
+      saveBlob();state.key=key;state.vault=vault;
+      btn.disabled=false;btn.textContent="Buat Akun Admin & Masuk";
+      enterApp();toast("Akun admin \""+id+"\" dibuat. Selamat datang!");
+    });
+  }).catch(function(){
+    btn.disabled=false;btn.textContent="Buat Akun Admin & Masuk";
+    showErr("setupErr","Gagal membuat vault di browser ini. Coba lagi.");
+  });
+});
+
+$("loginForm").addEventListener("submit",function(ev){
+  ev.preventDefault();
+  var id=$("loginId").value.trim(),pw=$("loginPw").value;
+  var blob=loadBlob();state.blob=blob;
+  if(!blob){showAuth();return}
+  if(id!==blob.adminId)return showErr("loginErr","ID admin tidak cocok dengan akun di browser ini.");
+  var btn=$("loginBtn");btn.disabled=true;btn.textContent="Membuka vault…";
+  deriveKey(pw,b64dec(blob.kdf.salt),blob.kdf.iterations||KDF_ITER).then(function(key){
+    return decryptVault(key,blob).then(function(vault){
+      state.key=key;state.vault=vault;
+      btn.disabled=false;btn.textContent="Masuk";
+      enterApp();toast("Selamat datang kembali, "+id+".");
+    });
+  }).catch(function(){
+    btn.disabled=false;btn.textContent="Masuk";
+    showErr("loginErr","Password salah. Vault tidak bisa dibuka — periksa lagi password kamu.");
+  });
+});
+
+document.querySelectorAll("[data-toggle-pw]").forEach(function(b){
+  b.addEventListener("click",function(){
+    var inp=$(b.getAttribute("data-toggle-pw"));
+    inp.type=inp.type==="password"?"text":"password";
+    b.textContent=inp.type==="password"?"Lihat":"Sembunyi";
+  });
+});
+bindStrength("setupPw","setupStrengthBar","setupStrengthLabel");
+bindStrength("newPw","newPwBar","newPwLabel");
+
+/* ---------- App shell ---------- */
+function enterApp(){
+  $("authView").classList.add("hidden");
+  $("appView").classList.remove("hidden");
+  state.filter={kind:"all",value:null};state.search="";$("searchInput").value="";
+  switchView("vault");renderAll();resetIdle();
+}
+function lockVault(msg){
+  showAuth();
+  if(msg)toast(msg);
+}
+$("lockBtn").addEventListener("click",function(){lockVault("Vault terkunci.")});
+$("lockBtn2").addEventListener("click",function(){lockVault("Vault terkunci.")});
+function resetIdle(){
+  clearTimeout(state.idleTimer);
+  if(!state.key)return;
+  state.idleTimer=setTimeout(function(){
+    lockVault("Vault terkunci otomatis setelah 5 menit tidak aktif.");
+  },AUTO_LOCK_MS);
+}
+["click","keydown","touchstart","mousemove"].forEach(function(e){
+  document.addEventListener(e,function(){if(state.key)resetIdle()},{passive:true});
+});
+function switchView(name){
+  ["vault","tools","reports","settings"].forEach(function(v){
+    $("view-"+v).classList.toggle("hidden",v!==name);
+  });
+  document.querySelectorAll(".nav-btn").forEach(function(b){
+    b.classList.toggle("active",b.getAttribute("data-view")===name);
+  });
+  if(name==="reports")renderReports();
+  if(name==="settings")renderSettings();
+}
+document.querySelectorAll(".nav-btn").forEach(function(b){
+  b.addEventListener("click",function(){switchView(b.getAttribute("data-view"))});
+});
+/* ---------- Icons ---------- */
+function typeIcon(type){
+  var p={
+    login:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.7 2.6 4 5.7 4 9s-1.3 6.4-4 9c-2.7-2.6-4-5.7-4-9s1.3-6.4 4-9Z"/>',
+    card:'<rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19"/>',
+    identity:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="11" r="2"/><path d="M5.5 17c.6-1.6 1.7-2.4 3-2.4s2.4.8 3 2.4M14.5 9.5h4M14.5 13h4"/>',
+    note:'<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h6M9 16h6"/>',
+    ssh:'<circle cx="8" cy="15" r="4.5"/><path d="m11.2 11.8 8.3-8.3M16 7l3 3M13 10l2 2"/>'
+  }[type]||"";
+  return '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+p+"</svg>";
+}
+var STAR='<svg class="fav-star" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-label="Favorit"><path d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>';
+var DOTS='<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>';
+var FOLDER_ICO='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+
+/* ---------- Rendering ---------- */
+function folderName(id){
+  var f=state.vault.folders.find(function(x){return x.id===id});
+  return f?f.name:"Tanpa Folder";
+}
+function filteredItems(){
+  var q=state.search.trim().toLowerCase();
+  return state.vault.items.filter(function(it){
+    if(state.filter.kind==="fav"&&!it.favorite)return false;
+    if(state.filter.kind==="type"&&it.type!==state.filter.value)return false;
+    if(state.filter.kind==="folder"&&it.folderId!==state.filter.value)return false;
+    if(q){
+      var hay=(it.name+" "+(it.username||"")+" "+(it.url||"")+" "+
+        folderName(it.folderId)+" "+(TYPES[it.type]?TYPES[it.type].label:"")).toLowerCase();
+      if(hay.indexOf(q)<0)return false;
+    }
+    return true;
+  }).sort(function(a,b){return a.name.localeCompare(b.name,"id")});
+}
+function renderAll(){
+  if(!state.vault)return;
+  $("sideAdminId").textContent=state.blob.adminId;
+  $("avatarInitial").textContent=(state.blob.adminId||"A").charAt(0);
+  var items=state.vault.items;
+  $("statItems").textContent=items.length;
+  $("statFolders").textContent=state.vault.folders.length;
+  $("statFavs").textContent=items.filter(function(i){return i.favorite}).length;
+  renderFilters();renderItems();
+}
+function isActive(kind,value){
+  return state.filter.kind===kind&&state.filter.value===value;
+}
+function renderFilters(){
+  var items=state.vault.items;
+  function cnt(fn){return items.filter(fn).length}
+  var rows=[
+    {kind:"all",value:null,label:"Semua Item",icon:typeIcon("note"),n:items.length},
+    {kind:"fav",value:null,label:"Favorit",icon:STAR,n:cnt(function(i){return i.favorite})}
+  ];
+  Object.keys(TYPES).forEach(function(t){
+    rows.push({kind:"type",value:t,label:TYPES[t].label,icon:typeIcon(t),
+      n:cnt(function(i){return i.type===t})});
+  });
+  $("typeFilters").innerHTML=rows.map(function(r){
+    return '<button class="f-item'+(isActive(r.kind,r.value)?" active":"")+
+      '" data-filter-kind="'+r.kind+'" data-filter-value="'+esc(r.value||"")+'">'+
+      r.icon+"<span>"+esc(r.label)+'</span><span class="cnt">'+r.n+"</span></button>";
+  }).join("");
+  $("folderFilters").innerHTML=state.vault.folders.map(function(f){
+    var n=cnt(function(i){return i.folderId===f.id});
+    return '<div style="display:flex;align-items:center">'+
+      '<button class="f-item'+(isActive("folder",f.id)?" active":"")+
+      '" data-filter-kind="folder" data-filter-value="'+esc(f.id)+'" style="flex:1;min-width:0">'+
+      FOLDER_ICO+'<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(f.name)+
+      '</span><span class="cnt">'+n+"</span></button>"+
+      '<button class="icon-btn" data-folder-menu="'+esc(f.id)+'" aria-label="Menu folder '+esc(f.name)+'">'+DOTS+"</button></div>";
+  }).join("")||'<p style="color:var(--faint);font-size:13.5px;padding:4px 8px">Belum ada folder.</p>';
+  document.querySelectorAll("[data-filter-kind]").forEach(function(b){
+    b.addEventListener("click",function(){
+      state.filter={kind:b.getAttribute("data-filter-kind"),
+        value:b.getAttribute("data-filter-value")||null};
+      renderFilters();renderItems();
+    });
+  });
+  document.querySelectorAll("[data-folder-menu]").forEach(function(b){
+    b.addEventListener("click",function(ev){
+      ev.stopPropagation();openFolderMenu(b,b.getAttribute("data-folder-menu"));
+    });
+  });
+}
+function renderItems(){
+  var list=filteredItems();
+  $("itemList").innerHTML=list.map(function(it){
+    return '<div class="t-row"><div class="t-name"><div class="t-ico">'+typeIcon(it.type)+"</div>"+
+      '<div style="min-width:0"><button class="nm" data-detail="'+esc(it.id)+'">'+esc(it.name)+
+      "</button> "+(it.favorite?STAR:"")+
+      (it.username?'<div class="un">'+esc(it.username)+"</div>":"")+
+      "</div></div>"+
+      '<div><span class="owner">Saya</span></div>'+
+      '<button class="icon-btn" data-item-menu="'+esc(it.id)+'" aria-label="Menu item '+esc(it.name)+'">'+DOTS+"</button></div>";
+  }).join("");
+  var empty=list.length===0;
+  $("emptyState").classList.toggle("hidden",!empty);
+  if(empty){
+    if(state.vault.items.length===0){
+      $("emptyTitle").textContent="Vault masih kosong";
+      $("emptyText").textContent="Belum ada data tersimpan. Tambahkan username & password pertamamu, semuanya terenkripsi di browser ini.";
+      $("emptyNewBtn").classList.remove("hidden");
+    }else{
+      $("emptyTitle").textContent="Tidak ada hasil";
+      $("emptyText").textContent="Tidak ada item yang cocok dengan pencarian / filter ini. Coba kata kunci lain atau pilih Semua Item.";
+      $("emptyNewBtn").classList.add("hidden");
+    }
+  }
+  document.querySelectorAll("[data-detail]").forEach(function(b){
+    b.addEventListener("click",function(){openDetail(b.getAttribute("data-detail"))});
+  });
+  document.querySelectorAll("[data-item-menu]").forEach(function(b){
+    b.addEventListener("click",function(ev){
+      ev.stopPropagation();openItemMenu(b,b.getAttribute("data-item-menu"));
+    });
+  });
+}
+$("searchInput").addEventListener("input",function(){
+  state.search=this.value;renderItems();
+});
+
+/* ---------- Dropdown menus ---------- */
+function hideMenu(){$("rowMenu").classList.add("hidden")}
+document.addEventListener("click",function(e){
+  if(!$("rowMenu").contains(e.target))hideMenu();
+});
+function showMenu(anchor,entries){
+  var m=$("rowMenu");
+  m.innerHTML=entries.map(function(e,i){
+    return '<button role="menuitem" data-menu-idx="'+i+'"'+(e.danger?' class="danger"':"")+">"+esc(e.label)+"</button>";
+  }).join("");
+  m.classList.remove("hidden");
+  var r=anchor.getBoundingClientRect();
+  var mw=m.offsetWidth,mh=m.offsetHeight;
+  m.style.left=Math.max(8,Math.min(r.right-mw,window.innerWidth-mw-8))+"px";
+  m.style.top=(r.bottom+mh+8>window.innerHeight?Math.max(8,r.top-mh-4):r.bottom+4)+"px";
+  m.querySelectorAll("[data-menu-idx]").forEach(function(b){
+    b.addEventListener("click",function(){
+      hideMenu();entries[+b.getAttribute("data-menu-idx")].fn();
+    });
+  });
+}
+function findItem(id){return state.vault.items.find(function(i){return i.id===id})}
+function openItemMenu(anchor,id){
+  var it=findItem(id);if(!it)return;
+  var entries=[
+    {label:"Lihat Detail",fn:function(){openDetail(id)}},
+    {label:"Edit",fn:function(){openItemForm(it)}},
+  ];
+  if(it.username)entries.push({label:"Copy Username",fn:function(){copyText(it.username,"Username")}});
+  if(it.password)entries.push({label:"Copy Password",fn:function(){copyText(it.password,"Password")}});
+  entries.push({label:it.favorite?"Hapus dari Favorit":"Tambah ke Favorit",fn:function(){
+    it.favorite=!it.favorite;persist().then(renderAll);
+  }});
+  entries.push({label:"Hapus Item",danger:true,fn:function(){confirmDeleteItem(it)}});
+  showMenu(anchor,entries);
+}
+function openFolderMenu(anchor,id){
+  var f=state.vault.folders.find(function(x){return x.id===id});if(!f)return;
+  showMenu(anchor,[
+    {label:"Ganti Nama Folder",fn:function(){openFolderForm(f)}},
+    {label:"Hapus Folder",danger:true,fn:function(){
+      var n=state.vault.items.filter(function(i){return i.folderId===id}).length;
+      openConfirm("Hapus Folder",
+        "Folder \""+f.name+"\" akan dihapus."+(n?" "+n+" item di dalamnya dipindah ke Tanpa Folder (item tidak ikut terhapus).":""),
+        "Ya, Hapus Folder",true,function(){
+          state.vault.items.forEach(function(i){if(i.folderId===id)i.folderId=null});
+          state.vault.folders=state.vault.folders.filter(function(x){return x.id!==id});
+          if(isActive("folder",id))state.filter={kind:"all",value:null};
+          return persist().then(function(){renderAll();toast("Folder \""+f.name+"\" dihapus.")});
+        });
+    }}
+  ]);
+}
+
+/* ---------- Modals ---------- */
+function openModal(id){
+  $("overlay").classList.remove("hidden");
+  ["itemModal","detailModal","folderModal","genModal","confirmModal"].forEach(function(m){
+    $(m).classList.toggle("hidden",m!==id);
+  });
+}
+function closeModal(){$("overlay").classList.add("hidden")}
+document.querySelectorAll("[data-close]").forEach(function(b){
+  b.addEventListener("click",closeModal);
+});
+$("overlay").addEventListener("click",function(e){if(e.target===this)closeModal()});
+document.addEventListener("keydown",function(e){
+  if(e.key==="Escape"){closeModal();hideMenu()}
+});
+
+var confirmCb=null;
+function openConfirm(title,text,okLabel,danger,cb,extraHtml){
+  $("cTitle").textContent=title;$("cText").textContent=text;
+  $("cExtra").innerHTML=extraHtml||"";
+  $("cErr").classList.add("hidden");
+  var ok=$("cOk");ok.textContent=okLabel||"Ya, Lanjutkan";
+  ok.className="btn "+(danger?"danger":"primary");
+  confirmCb=cb;openModal("confirmModal");
+}
+$("cOk").addEventListener("click",function(){
+  if(!confirmCb)return;
+  var btn=this;btn.disabled=true;
+  Promise.resolve().then(confirmCb).then(function(){
+    btn.disabled=false;closeModal();
+  }).catch(function(err){
+    btn.disabled=false;
+    showErr("cErr",(err&&err.message)||"Terjadi kesalahan. Coba lagi.");
+  });
+});
+
+/* ---------- Item CRUD ---------- */
+function fillFolderSelect(selected){
+  $("itFolder").innerHTML='<option value="">Tanpa Folder</option>'+
+    state.vault.folders.map(function(f){
+      return '<option value="'+esc(f.id)+'"'+(f.id===selected?" selected":"")+">"+esc(f.name)+"</option>";
+    }).join("");
+}
+function openItemForm(it){
+  state.editingItemId=it?it.id:null;
+  $("itemModalTitle").textContent=it?"Edit Item":"Item Baru";
+  $("itName").value=it?it.name:"";
+  $("itType").value=it?it.type:"login";
+  $("itUsername").value=it?(it.username||""):"";
+  $("itPassword").value=it?(it.password||""):"";
+  $("itPassword").type="password";
+  $("itUrl").value=it?(it.url||""):"";
+  $("itNotes").value=it?(it.notes||""):"";
+  $("itFav").checked=it?!!it.favorite:false;
+  var folder=it?it.folderId:(state.filter.kind==="folder"?state.filter.value:null);
+  fillFolderSelect(folder);
+  openModal("itemModal");
+  setTimeout(function(){$("itName").focus()},50);
+}
+$("newItemBtn").addEventListener("click",function(){openItemForm(null)});
+$("emptyNewBtn").addEventListener("click",function(){openItemForm(null)});
+$("itemForm").addEventListener("submit",function(ev){
+  ev.preventDefault();
+  var name=$("itName").value.trim();
+  if(!name)return;
+  var data={
+    name:name,type:$("itType").value,
+    username:$("itUsername").value.trim(),
+    password:$("itPassword").value,
+    url:$("itUrl").value.trim(),
+    folderId:$("itFolder").value||null,
+    notes:$("itNotes").value,
+    favorite:$("itFav").checked,
+    updatedAt:new Date().toISOString()
+  };
+  if(state.editingItemId){
+    var it=findItem(state.editingItemId);
+    Object.assign(it,data);
+  }else{
+    data.id=uid();data.createdAt=new Date().toISOString();
+    state.vault.items.push(data);
+  }
+  persist().then(function(){
+    closeModal();renderAll();
+    toast(state.editingItemId?"Item \""+name+"\" diperbarui.":"Item \""+name+"\" tersimpan terenkripsi.");
+  });
+});
+function confirmDeleteItem(it){
+  openConfirm("Hapus Item",
+    "Item \""+it.name+"\" akan dihapus permanen dari vault ini. Tindakan ini tidak bisa dibatalkan.",
+    "Ya, Hapus Item",true,function(){
+      state.vault.items=state.vault.items.filter(function(i){return i.id!==it.id});
+      return persist().then(function(){renderAll();toast("Item \""+it.name+"\" dihapus.")});
+    });
+}
+
+/* ---------- Detail ---------- */
+function detailRow(label,valueHtml,actionsHtml){
+  return '<div class="detail-row"><div class="k">'+esc(label)+'</div><div class="v">'+
+    '<div class="grow">'+valueHtml+"</div>"+(actionsHtml||"")+"</div></div>";
+}
+function openDetail(id){
+  var it=findItem(id);if(!it)return;
+  state.detailItemId=id;
+  $("dName").textContent=it.name;
+  $("dMeta").textContent=(TYPES[it.type]?TYPES[it.type].label:it.type)+" · Folder: "+
+    folderName(it.folderId)+" · Pemilik: Saya"+(it.favorite?" · Favorit":"");
+  var rows="";
+  if(it.username)rows+=detailRow("Username",esc(it.username),
+    '<button class="btn small" data-copy="username">Copy</button>');
+  if(it.password)rows+=detailRow("Password",
+    '<span class="mono" id="dPwMask">••••••••••</span><span class="mono hidden" id="dPwReal">'+esc(it.password)+"</span>",
+    '<button class="btn small" id="dPwToggle">Lihat</button><button class="btn small" data-copy="password">Copy</button>');
+  if(it.url){
+    var href=/^https?:\/\//i.test(it.url)?it.url:"https://"+it.url;
+    rows+=detailRow("URL / Alamat",
+      '<a href="'+esc(href)+'" target="_blank" rel="noopener noreferrer">'+esc(it.url)+"</a>",
+      '<button class="btn small" data-copy="url">Copy</button>');
+  }
+  if(it.notes)rows+=detailRow("Catatan",
+    '<span style="white-space:pre-wrap">'+esc(it.notes)+"</span>");
+  if(!rows)rows='<p style="color:var(--muted)">Item ini belum punya username, password, URL, atau catatan. Klik Edit untuk melengkapi.</p>';
+  $("dBody").innerHTML=rows;
+  var tog=$("dPwToggle");
+  if(tog)tog.addEventListener("click",function(){
+    var real=$("dPwReal"),mask=$("dPwMask");
+    var show=real.classList.contains("hidden");
+    real.classList.toggle("hidden",!show);mask.classList.toggle("hidden",show);
+    tog.textContent=show?"Sembunyi":"Lihat";
+  });
+  $("dBody").querySelectorAll("[data-copy]").forEach(function(b){
+    b.addEventListener("click",function(){
+      var k=b.getAttribute("data-copy");
+      copyText(it[k],k==="username"?"Username":k==="password"?"Password":"URL");
+    });
+  });
+  openModal("detailModal");
+}
+$("dEdit").addEventListener("click",function(){
+  var it=findItem(state.detailItemId);if(it)openItemForm(it);
+});
+$("dDelete").addEventListener("click",function(){
+  var it=findItem(state.detailItemId);if(it)confirmDeleteItem(it);
+});
+
+/* ---------- Folder CRUD ---------- */
+function openFolderForm(f){
+  state.editingFolderId=f?f.id:null;
+  $("folderModalTitle").textContent=f?"Ganti Nama Folder":"Folder Baru";
+  $("folderName").value=f?f.name:"";
+  $("folderErr").classList.add("hidden");
+  openModal("folderModal");
+  setTimeout(function(){$("folderName").focus()},50);
+}
+$("newFolderBtn").addEventListener("click",function(){openFolderForm(null)});
+$("folderForm").addEventListener("submit",function(ev){
+  ev.preventDefault();
+  var name=$("folderName").value.trim();
+  if(!name)return;
+  var dup=state.vault.folders.some(function(f){
+    return f.name.toLowerCase()===name.toLowerCase()&&f.id!==state.editingFolderId});
+  if(dup)return showErr("folderErr","Folder \""+name+"\" sudah ada.");
+  if(state.editingFolderId){
+    state.vault.folders.find(function(f){return f.id===state.editingFolderId}).name=name;
+  }else{
+    state.vault.folders.push({id:uid(),name:name});
+  }
+  persist().then(function(){closeModal();renderAll();toast("Folder \""+name+"\" tersimpan.")});
+});
+
+/* ---------- Generator ---------- */
+function genPassword(len,opts){
+  var sets=[];
+  if(opts.lower)sets.push("abcdefghijkmnpqrstuvwxyz");
+  if(opts.upper)sets.push("ABCDEFGHJKLMNPQRSTUVWXYZ");
+  if(opts.num)sets.push("23456789");
+  if(opts.sym)sets.push("!@#$%^&*()-_=+[]{}<>?");
+  if(!sets.length)sets.push("abcdefghijkmnpqrstuvwxyz");
+  var all=sets.join(""),out=[];
+  var rnd=new Uint32Array(len+sets.length);
+  crypto.getRandomValues(rnd);
+  sets.forEach(function(s,i){out.push(s[rnd[i]%s.length])});
+  for(var i=out.length;i<len;i++)out.push(all[rnd[i]%all.length]);
+  for(var j=out.length-1;j>0;j--){
+    var k=rnd[j]%(j+1),t=out[j];out[j]=out[k];out[k]=t;
+  }
+  return out.join("");
+}
+function buildGenerator(containerId,prefix){
+  $(containerId).innerHTML=
+    '<label class="f" for="'+prefix+'Len">Panjang: <span id="'+prefix+'LenVal">20</span> karakter</label>'+
+    '<input type="range" id="'+prefix+'Len" min="8" max="64" value="20">'+
+    '<label class="check"><input type="checkbox" id="'+prefix+'Lower" checked> Huruf kecil (a-z)</label>'+
+    '<label class="check"><input type="checkbox" id="'+prefix+'Upper" checked> Huruf besar (A-Z)</label>'+
+    '<label class="check"><input type="checkbox" id="'+prefix+'Num" checked> Angka (0-9)</label>'+
+    '<label class="check"><input type="checkbox" id="'+prefix+'Sym" checked> Simbol (!@#$…)</label>'+
+    '<div class="gen-out"><input class="inp mono" id="'+prefix+'Out" readonly aria-label="Password hasil generate">'+
+    '<button type="button" class="btn" id="'+prefix+'Again">Acak Lagi</button></div>'+
+    '<div class="strength"><i id="'+prefix+'Bar"></i></div>'+
+    '<div class="strength-label" id="'+prefix+'Label"></div>';
+  function refresh(){
+    var len=+$ (prefix+"Len").value;
+    $(prefix+"LenVal").textContent=len;
+    var pw=genPassword(len,{
+      lower:$(prefix+"Lower").checked,upper:$(prefix+"Upper").checked,
+      num:$(prefix+"Num").checked,sym:$(prefix+"Sym").checked});
+    $(prefix+"Out").value=pw;
+    var st=strength(pw);
+    var bar=$(prefix+"Bar");bar.style.width=(st.score/6*100)+"%";bar.style.background=st.color;
+    $(prefix+"Label").textContent="Kekuatan password: "+st.label;
+  }
+  ["Len","Lower","Upper","Num","Sym"].forEach(function(s){
+    $(prefix+s).addEventListener("input",refresh);
+  });
+  $(prefix+"Again").addEventListener("click",refresh);
+  refresh();
+  return refresh;
+}
+var refreshGenModal=buildGenerator("genModalBody","gm");
+buildGenerator("genTool","gt");
+/* Tools generator gets its own copy button */
+(function(){
+  var wrap=document.createElement("div");
+  wrap.style.marginTop="16px";
+  wrap.innerHTML='<button type="button" class="btn primary" id="gtCopy">Copy Password</button>';
+  $("genTool").appendChild(wrap);
+  $("gtCopy").addEventListener("click",function(){
+    copyText($("gtOut").value,"Password");
+  });
+})();
+$("itGenBtn").addEventListener("click",function(){
+  state.genTarget="itPassword";
+  $("genUseBtn").classList.remove("hidden");
+  refreshGenModal();openModal("genModal");
+});
+$("genCopyBtn").addEventListener("click",function(){
+  copyText($("gmOut").value,"Password");
+});
+$("genUseBtn").addEventListener("click",function(){
+  if(state.genTarget){
+    $(state.genTarget).value=$("gmOut").value;
+    $(state.genTarget).type="text";
+  }
+  openModal("itemModal");
+  toast("Password hasil generate dimasukkan ke form item.");
+});
+
+/* ---------- Reports ---------- */
+function barRows(pairs){
+  var max=Math.max(1,Math.max.apply(null,pairs.map(function(p){return p[1]}).concat([0])));
+  return pairs.map(function(p){
+    return '<div class="bar-row"><div>'+esc(p[0])+'</div><div class="bar"><i style="width:'+
+      (p[1]/max*100)+'%"></i></div><div>'+p[1]+"</div></div>";
+  }).join("");
+}
+function renderReports(){
+  var items=state.vault.items;
+  $("repItems").textContent=items.length;
+  $("repFolders").textContent=state.vault.folders.length;
+  $("repFavs").textContent=items.filter(function(i){return i.favorite}).length;
+  $("repByType").innerHTML=barRows(Object.keys(TYPES).map(function(t){
+    return [TYPES[t].label,items.filter(function(i){return i.type===t}).length];
+  }));
+  var fp=state.vault.folders.map(function(f){
+    return [f.name,items.filter(function(i){return i.folderId===f.id}).length];
+  });
+  var noFolder=items.filter(function(i){return !i.folderId}).length;
+  if(noFolder)fp.push(["Tanpa Folder",noFolder]);
+  $("repByFolder").innerHTML=fp.length?barRows(fp):'<p>Belum ada folder.</p>';
+  var withPw=items.filter(function(i){return i.password});
+  var weak=withPw.filter(function(i){return strength(i.password).score<=2});
+  var seen={},dup=0;
+  withPw.forEach(function(i){if(seen[i.password])dup++;seen[i.password]=1});
+  $("repHealth").innerHTML=items.length===0
+    ?"Belum ada item. Tambahkan item untuk melihat laporan kesehatan password."
+    :"Dari <b style='color:var(--text)'>"+withPw.length+"</b> item berpassword: "+
+     "<b style='color:var(--text)'>"+weak.length+"</b> password lemah, "+
+     "<b style='color:var(--text)'>"+dup+"</b> password dipakai ulang di item lain. "+
+     (weak.length||dup?"Pertimbangkan menggantinya dengan Generator Password di menu Tools."
+                      :"Bagus — tidak ada password lemah atau yang dipakai ulang.");
+}
+
+/* ---------- Settings ---------- */
+function renderSettings(){
+  $("setAdminId").textContent=state.blob.adminId;
+  $("newAdminId").value=state.blob.adminId;
+  $("curPw").value="";$("newPw").value="";$("newPw2").value="";
+  $("changePwErr").classList.add("hidden");
+  $("newPwBar").style.width="0";
+  $("newPwLabel").textContent="Kekuatan password: —";
+}
+$("changeIdBtn").addEventListener("click",function(){
+  var id=$("newAdminId").value.trim();
+  if(!id)return toast("ID admin tidak boleh kosong.");
+  state.blob.adminId=id;saveBlob();renderAll();renderSettings();
+  toast("ID admin diganti menjadi \""+id+"\". Pakai ID ini saat login berikutnya.");
+});
+$("changePwBtn").addEventListener("click",function(){
+  var cur=$("curPw").value,np=$("newPw").value,np2=$("newPw2").value;
+  if(np.length<8)return showErr("changePwErr","Password baru minimal 8 karakter.");
+  if(np!==np2)return showErr("changePwErr","Konfirmasi password baru tidak sama.");
+  var btn=this;btn.disabled=true;btn.textContent="Mengenkripsi ulang…";
+  deriveKey(cur,b64dec(state.blob.kdf.salt),state.blob.kdf.iterations||KDF_ITER)
+  .then(function(k){return decryptVault(k,state.blob)})
+  .then(function(){
+    var salt=crypto.getRandomValues(new Uint8Array(16));
+    return deriveKey(np,salt,KDF_ITER).then(function(newKey){
+      state.key=newKey;
+      state.blob.kdf={name:"PBKDF2",hash:"SHA-256",iterations:KDF_ITER,salt:b64enc(salt)};
+      return persist();
+    });
+  }).then(function(){
+    btn.disabled=false;btn.textContent="Ganti Password";
+    renderSettings();toast("Password admin berhasil diganti.");
+  }).catch(function(){
+    btn.disabled=false;btn.textContent="Ganti Password";
+    showErr("changePwErr","Password saat ini salah. Password tidak diganti.");
+  });
+});
+
+/* Export / Import backup terenkripsi */
+$("exportBtn").addEventListener("click",function(){
+  var backup={app:"Vault Akses",kind:"encrypted-backup",exportedAt:new Date().toISOString(),
+    record:state.blob};
+  var blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json"});
+  var a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="vault-akses-backup-"+new Date().toISOString().slice(0,10)+".json";
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(a.href)},4000);
+  toast("Backup terenkripsi diunduh. Simpan di tempat aman.");
+});
+$("importBtn").addEventListener("click",function(){$("importFile").click()});
+$("importFile").addEventListener("change",function(){
+  var file=this.files[0];this.value="";
+  if(!file)return;
+  file.text().then(function(text){
+    var parsed;
+    try{parsed=JSON.parse(text)}catch(e){throw new Error("File bukan backup Vault Akses yang valid.")}
+    var rec=parsed&&parsed.record?parsed.record:parsed;
+    if(!rec||!rec.ciphertext||!rec.iv||!rec.kdf||!rec.kdf.salt)
+      throw new Error("File bukan backup Vault Akses yang valid.");
+    openConfirm("Import Backup",
+      "Backup ini akan MENGGANTI vault di browser ini (akun admin \""+(rec.adminId||"admin")+
+      "\"). Masukkan password admin dari backup tersebut untuk memverifikasi sebelum mengganti.",
+      "Verifikasi & Import",true,function(){
+        var pw=$("importPw").value;
+        if(!pw)throw new Error("Masukkan password backup terlebih dahulu.");
+        return deriveKey(pw,b64dec(rec.kdf.salt),rec.kdf.iterations||KDF_ITER)
+          .then(function(key){
+            return decryptVault(key,rec).then(function(vault){
+              state.blob=rec;state.key=key;state.vault=vault;
+              saveBlob();renderAll();renderSettings();
+              toast("Backup berhasil diimport. Vault sekarang memakai akun \""+rec.adminId+"\".");
+            });
+          }).catch(function(){
+            throw new Error("Password backup salah atau file rusak. Vault saat ini tidak berubah.");
+          });
+      },
+      '<label class="f" for="importPw">Password Admin Backup</label>'+
+      '<input class="inp" id="importPw" type="password" autocomplete="current-password">');
+  }).catch(function(err){toast(err.message)});
+});
+
+/* Hapus vault */
+$("deleteVaultBtn").addEventListener("click",function(){
+  openConfirm("Hapus Vault",
+    "Akun admin dan SELURUH data terenkripsi di browser ini akan dihapus permanen. "+
+    "Kalau belum export backup, data tidak bisa dikembalikan. Masukkan password admin untuk konfirmasi.",
+    "Ya, Hapus Permanen",true,function(){
+      var pw=$("delPw").value;
+      if(!pw)throw new Error("Masukkan password admin untuk konfirmasi.");
+      return deriveKey(pw,b64dec(state.blob.kdf.salt),state.blob.kdf.iterations||KDF_ITER)
+        .then(function(k){return decryptVault(k,state.blob)})
+        .then(function(){
+          localStorage.removeItem(LS_KEY);
+          state.blob=null;
+          setTimeout(function(){showAuth();toast("Vault dihapus dari browser ini.")},50);
+        }).catch(function(err){
+          if(err&&/konfirmasi/.test(err.message))throw err;
+          throw new Error("Password salah. Vault tidak dihapus.");
+        });
+    },
+    '<label class="f" for="delPw">Password Admin</label>'+
+    '<input class="inp" id="delPw" type="password" autocomplete="current-password">');
+});
+
+/* ---------- Init ---------- */
+showAuth();
+</script>
+</body>
+</html>
