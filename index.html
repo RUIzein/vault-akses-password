@@ -52,6 +52,8 @@
   .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
   .btn.primary:hover{background:#a5d1fd}
   .btn.danger{background:var(--danger-bg);border-color:#5c2b3a;color:var(--danger)}
+  .btn.logout{background:var(--danger-bg);border-color:#7a3548;color:#ffc4bd;font-weight:700;min-height:44px}
+  .btn.logout:hover{background:#4a2434;color:#ffd9d4}
   .btn.ghost{background:transparent}
   .btn.block{width:100%;margin-top:20px;padding:12px}
   .btn.small{padding:6px 12px;font-size:13.5px;min-height:36px}
@@ -210,8 +212,8 @@
     .side-brand{padding:0 6px 0 2px;order:1}
     .side-brand .s{display:none}
     .nav-btn{order:3;flex:1;justify-content:center;padding:9px 6px;font-size:13px;min-height:42px;gap:6px}
-    .side-foot{order:2;margin:0 0 0 auto;border:none;padding:0;display:flex;align-items:center;gap:8px}
-    .side-foot .btn{width:auto !important}
+    .side-foot{order:2;margin:0 0 0 auto;border:none;padding:0;display:flex;align-items:center;gap:8px;flex:none}
+    .side-foot .btn{width:auto !important;flex:none;white-space:nowrap;padding:9px 14px}
     .side-user{padding:0}
     .side-user .meta{display:none}
     .content{padding:20px 16px 56px}
@@ -306,9 +308,9 @@
           <div class="rl">Administrator</div>
         </div>
       </div>
-      <button class="btn small" id="lockBtn" style="width:100%">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
-        Kunci Vault
+      <button class="btn logout" id="lockBtn" style="width:100%" aria-label="Logout" title="Logout">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+        Logout
       </button>
     </div>
   </aside>
@@ -435,8 +437,11 @@
       </div>
       <div class="card">
         <h2>Keamanan Sesi</h2>
-        <p>Vault terkunci otomatis setelah <b style="color:var(--text)">5 menit</b> tidak ada aktivitas. Saat kamu menyalin username/password, clipboard dibersihkan otomatis setelah sekitar 30 detik.</p>
-        <button class="btn" id="lockBtn2" style="margin-top:10px">Kunci Vault Sekarang</button>
+        <p>Klik <b style="color:var(--text)">Logout</b> untuk keluar dan mengunci vault — data yang tersimpan tidak terhapus dan bisa dibuka lagi dengan ID + password yang sama. Kamu juga otomatis logout setelah <b style="color:var(--text)">5 menit</b> tidak ada aktivitas. Saat kamu menyalin username/password, clipboard dibersihkan otomatis setelah sekitar 30 detik.</p>
+        <button class="btn logout" id="lockBtn2" style="margin-top:10px" aria-label="Logout">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+          Logout
+        </button>
       </div>
       <div class="card">
         <h2 style="color:var(--danger)">Hapus Vault</h2>
@@ -700,6 +705,7 @@ function copyText(text,what){
     toast(what+" disalin. Clipboard dibersihkan otomatis ±30 detik.");
     clearTimeout(state.clipTimer);
     state.clipTimer=setTimeout(function(){
+      state.clipTimer=null;
       if(navigator.clipboard&&navigator.clipboard.writeText)
         navigator.clipboard.writeText("").catch(function(){});
     },CLIP_CLEAR_MS);
@@ -715,9 +721,50 @@ function fallbackCopy(text){
 }
 
 /* ---------- Auth screens ---------- */
-function showAuth(){
+/* Logout: buang kunci, vault terdekripsi, dan sisa data terbuka dari
+   memori + tampilan. Data terenkripsi di localStorage TIDAK disentuh,
+   jadi tetap bisa dibuka lagi dengan ID + password yang sama. */
+function clearSessionData(){
   state.key=null;state.vault=null;state.importGroups=null;state.importWorkbook=null;
-  clearTimeout(state.idleTimer);
+  state.editingItemId=null;state.editingFolderId=null;state.detailItemId=null;
+  state.genTarget=null;state.filter={kind:"all",value:null};state.search="";
+  clearTimeout(state.idleTimer);state.idleTimer=null;
+  if(state.clipTimer){
+    clearTimeout(state.clipTimer);state.clipTimer=null;
+    if(navigator.clipboard&&navigator.clipboard.writeText)
+      navigator.clipboard.writeText("").catch(function(){});
+  }
+  document.querySelectorAll("input,textarea").forEach(function(el){
+    if(el.type==="checkbox"||el.type==="radio")el.checked=false;
+    else el.value="";
+    if(el.getAttribute("data-pw-field")==="1")el.type="password";
+  });
+  document.querySelectorAll("[data-toggle-pw]").forEach(function(b){
+    var inp=$(b.getAttribute("data-toggle-pw"));
+    if(inp)inp.type="password";
+    b.textContent="Lihat";
+  });
+  ["itemList","typeFilters","folderFilters","dBody","importPreviewList",
+   "repByType","repByFolder","cExtra","rowMenu"].forEach(function(id){
+    var el=$(id);if(el)el.innerHTML="";
+  });
+  ["itFolder","importSheetSelect"].forEach(function(id){
+    var el=$(id);if(el)el.innerHTML="";
+  });
+  var preview=$("importPreview");if(preview)preview.classList.add("hidden");
+  var importNow=$("importNowBtn");if(importNow)importNow.classList.add("hidden");
+  var sheetBox=$("importSheetBox");if(sheetBox)sheetBox.classList.add("hidden");
+  $("dName").textContent="—";$("dMeta").textContent="—";
+  $("statItems").textContent="0";$("statFolders").textContent="0";$("statFavs").textContent="0";
+  $("repItems").textContent="0";$("repFolders").textContent="0";$("repFavs").textContent="0";
+  $("repHealth").textContent="—";
+  $("sideAdminId").textContent="admin";$("avatarInitial").textContent="A";
+  $("setAdminId").textContent="admin";
+  var bar=$("newPwBar");if(bar)bar.style.width="0";
+  var lbl=$("newPwLabel");if(lbl)lbl.textContent="Kekuatan password: —";
+}
+function showAuth(){
+  clearSessionData();
   $("appView").classList.add("hidden");
   $("authView").classList.remove("hidden");
   closeModal();hideMenu();
@@ -791,22 +838,27 @@ bindStrength("newPw","newPwBar","newPwLabel");
 
 /* ---------- App shell ---------- */
 function enterApp(){
+  $("loginPw").value="";$("setupPw").value="";
   $("authView").classList.add("hidden");
   $("appView").classList.remove("hidden");
   state.filter={kind:"all",value:null};state.search="";$("searchInput").value="";
   switchView("vault");renderAll();resetIdle();
 }
-function lockVault(msg){
+function logout(msg){
   showAuth();
   if(msg)toast(msg);
 }
-$("lockBtn").addEventListener("click",function(){lockVault("Vault terkunci.")});
-$("lockBtn2").addEventListener("click",function(){lockVault("Vault terkunci.")});
+$("lockBtn").addEventListener("click",function(){
+  logout("Sudah logout. Vault terkunci, data tersimpan tetap aman.");
+});
+$("lockBtn2").addEventListener("click",function(){
+  logout("Sudah logout. Vault terkunci, data tersimpan tetap aman.");
+});
 function resetIdle(){
   clearTimeout(state.idleTimer);
   if(!state.key)return;
   state.idleTimer=setTimeout(function(){
-    lockVault("Vault terkunci otomatis setelah 5 menit tidak aktif.");
+    logout("Logout otomatis setelah 5 menit tidak aktif. Data tersimpan tetap aman.");
   },AUTO_LOCK_MS);
 }
 ["click","keydown","touchstart","mousemove"].forEach(function(e){
